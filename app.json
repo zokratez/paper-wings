@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Paper Wings World",
+    "slug": "paper-wings",
+    "version": "0.0.1",
+    "orientation": "landscape",
+    "scheme": "paperwings",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.ooabisabi.paperwings",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.ooabisabi.paperwings"
+    }
+  }
+}
