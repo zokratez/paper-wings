@@ -2,13 +2,14 @@
   "name": "paper-wings",
   "version": "0.0.1",
   "private": true,
-  "main": "App.tsx",
+  "main": "index.ts",
   "scripts": {
     "start": "expo start",
     "ios": "expo start --ios",
     "android": "expo start --android",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/patch-expo-asset.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

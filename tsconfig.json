@@ -10,6 +10,7 @@
     }
   },
   "include": [
+    "index.ts",
     "App.tsx",
     "src/**/*.ts",
     "src/**/*.tsx"
