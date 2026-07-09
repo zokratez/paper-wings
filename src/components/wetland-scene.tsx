@@ -71,7 +71,7 @@ const INITIAL_POSITION = new Vector3(-1.7, 1.65, -3.8);
 const WORLD_UP = new Vector3(0, 1, 0);
 const FORWARD = new Vector3(0, 0, -1);
 const THERMALS: Thermal[] = [
-  { id: "west", x: -3.4, z: -15, radius: 2.6, height: 4.8 },
+  { id: "west", x: -1.1, z: -15, radius: 3.4, height: 4.8 },
   { id: "center", x: 1.8, z: -27, radius: 2.2, height: 5.4 },
   { id: "east", x: 5.2, z: -41, radius: 2.8, height: 4.5 },
 ];
