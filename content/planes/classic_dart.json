@@ -1,0 +1,8 @@
+{
+  "id": "classic_dart",
+  "baseSpeed": 7.2,
+  "glideEfficiency": 0.88,
+  "stability": 0.72,
+  "windSensitivity": 0.65,
+  "thermalMultiplier": 1.4
+}

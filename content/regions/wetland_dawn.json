@@ -1,0 +1,132 @@
+{
+  "region": "wetland_dawn",
+  "description": "Crane lake bake-off palettes for Paper Wings M0.5.",
+  "palettes": [
+    {
+      "id": "night",
+      "sunT": 0,
+      "skyTop": "#152447",
+      "skyHorizon": "#213B5A",
+      "fog": "#2D4965",
+      "cloud": "#5E6C87",
+      "water": "#15283D",
+      "streak": "#9FB9D5",
+      "sun": "#D9E7FF",
+      "glow": "#7CA7D8",
+      "mountains": ["#17243F", "#203652", "#35516B"],
+      "streakIntensity": 0.18
+    },
+    {
+      "id": "dawn",
+      "sunT": 0.23,
+      "skyTop": "#7CC8B8",
+      "skyHorizon": "#F5B985",
+      "fog": "#B8D6C4",
+      "cloud": "#F2A36F",
+      "water": "#5E9F99",
+      "streak": "#E9B35F",
+      "sun": "#FFE2A2",
+      "glow": "#F2A66F",
+      "mountains": ["#214569", "#49748B", "#90B5AA"],
+      "streakIntensity": 0.9
+    },
+    {
+      "id": "noon",
+      "sunT": 0.5,
+      "skyTop": "#6FB7E8",
+      "skyHorizon": "#D5EEF5",
+      "fog": "#CBE5E7",
+      "cloud": "#FFF4DA",
+      "water": "#5FA7B2",
+      "streak": "#D9F1EF",
+      "sun": "#FFF6C8",
+      "glow": "#FAF0B0",
+      "mountains": ["#466E8F", "#7FA5B6", "#BDD2D0"],
+      "streakIntensity": 0.18
+    },
+    {
+      "id": "golden",
+      "sunT": 0.72,
+      "skyTop": "#3EA19C",
+      "skyHorizon": "#F29654",
+      "fog": "#D7B589",
+      "cloud": "#F28B45",
+      "water": "#2F7E83",
+      "streak": "#F6BD55",
+      "sun": "#FFE28A",
+      "glow": "#F09044",
+      "mountains": ["#183F5E", "#315F74", "#78A095"],
+      "streakIntensity": 1
+    },
+    {
+      "id": "dusk",
+      "sunT": 0.86,
+      "skyTop": "#123D58",
+      "skyHorizon": "#C95D44",
+      "fog": "#6E7480",
+      "cloud": "#A86452",
+      "water": "#153C52",
+      "streak": "#D7834D",
+      "sun": "#F7B45F",
+      "glow": "#BD5A43",
+      "mountains": ["#102D45", "#24485D", "#61717B"],
+      "streakIntensity": 0.72
+    },
+    {
+      "id": "night_wrap",
+      "sunT": 1,
+      "skyTop": "#152447",
+      "skyHorizon": "#213B5A",
+      "fog": "#2D4965",
+      "cloud": "#5E6C87",
+      "water": "#15283D",
+      "streak": "#9FB9D5",
+      "sun": "#D9E7FF",
+      "glow": "#7CA7D8",
+      "mountains": ["#17243F", "#203652", "#35516B"],
+      "streakIntensity": 0.18
+    }
+  ],
+  "weather": {
+    "clear": {
+      "desaturation": 0,
+      "darken": 0,
+      "streakScale": 1,
+      "cloudScale": 1,
+      "cloudY": 4,
+      "mistOpacity": 0.24,
+      "reflectionScale": 1,
+      "streakOpacity": 0.46,
+      "moteOpacity": 0.34,
+      "reedScale": 1
+    },
+    "overcast": {
+      "desaturation": 0.2,
+      "darken": 0.06,
+      "streakScale": 0.35,
+      "cloudScale": 1.8,
+      "cloudY": 3.7,
+      "mistOpacity": 0.34,
+      "reflectionScale": 0.82,
+      "streakOpacity": 0.22,
+      "moteOpacity": 0.24,
+      "reedScale": 1
+    },
+    "rain": {
+      "desaturation": 0.32,
+      "darken": 0.18,
+      "streakScale": 0.22,
+      "cloudScale": 2.25,
+      "cloudY": 3.2,
+      "mistOpacity": 0.48,
+      "reflectionScale": 0.5,
+      "streakOpacity": 0.12,
+      "moteOpacity": 0.12,
+      "reedScale": 0.92
+    }
+  },
+  "flight": {
+    "windBase": [0.35, 0.02, -0.12],
+    "windVariation": [0.42, 0.04, 0.3]
+  }
+}
