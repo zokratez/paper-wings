@@ -14,20 +14,20 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-three/drei": "10.7.7",
     "@react-three/fiber": "9.6.1",
-    "expo": "56.0.15",
-    "expo-audio": "56.0.12",
-    "expo-gl": "56.0.6",
-    "expo-haptics": "56.0.3",
-    "react": "19.2.3",
-    "react-native": "0.85.3",
-    "react-native-reanimated": "4.3.1",
+    "expo": "55.0.27",
+    "expo-audio": "55.0.15",
+    "expo-gl": "55.0.15",
+    "expo-haptics": "55.0.15",
+    "react": "19.2.0",
+    "react-native": "0.83.6",
+    "react-native-reanimated": "4.2.1",
     "three": "0.185.1",
     "zustand": "5.0.14"
   },
   "devDependencies": {
     "@types/react": "19.2.17",
     "@types/three": "0.185.0",
-    "babel-preset-expo": "~56.0.10",
-    "typescript": "~6.0.3"
+    "babel-preset-expo": "55.0.8",
+    "typescript": "~5.9.2"
   }
 }
