@@ -310,7 +310,10 @@ function FoldCards() {
   const plane = PLANES.find((entry) => entry.id === selectedPlaneId) ?? PLANES[0];
 
   return (
-    <ScreenFrame title={`Fold ${plane.name}`} subtitle="Grab a real sheet of paper and follow the cards.">
+    <ScreenFrame
+      title={`Fold ${plane.name}`}
+      subtitle="Grab a regular sheet of paper — printer paper is perfect!"
+    >
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroller}>
         {plane.folds.map((fold, index) => (
           <View key={fold} style={styles.foldCard}>
