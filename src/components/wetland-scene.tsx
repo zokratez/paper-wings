@@ -26,6 +26,7 @@ import {
 } from "three";
 
 import dart from "../../content/planes/classic_dart.json";
+import { PLANES } from "@/content/catalog";
 import wetland from "../../content/regions/wetland_dawn.json";
 import { useFlightState } from "@/state/flight-state";
 import { useFrameStats } from "@/state/frame-stats";
@@ -62,10 +63,11 @@ type Thermal = {
   height: number;
 };
 
+type RegionConcept = "wetland" | "patchwork" | "canyon" | "blossom";
+
 const DART_TUNING: DartTuning = dart;
 const FIXED_STEP = 1 / 60;
 const GRAVITY = -9.8;
-const MIN_SPEED = DART_TUNING.baseSpeed * 0.62;
 const RECOVERY_HEIGHT = 0.34;
 const INITIAL_POSITION = new Vector3(-1.7, 1.65, -3.8);
 const WORLD_UP = new Vector3(0, 1, 0);
@@ -79,13 +81,25 @@ const THERMALS: Thermal[] = [
 const CAMERA_POSITION: [number, number, number] = [0, 2.35, 8.6];
 const CAMERA_LOOK_AT = new Vector3(0, 0.46, -13);
 
-export function WetlandScene() {
+export function WetlandScene({
+  planeId = "classic_dart",
+  regionId = "wetland_dawn",
+  scriptedIntro = false,
+}: {
+  planeId?: string;
+  regionId?: string;
+  scriptedIntro?: boolean;
+}) {
   const mode = useWetlandControls((state) => state.mode);
   const weather = useWetlandControls((state) => state.weather);
   const sunOverride = useWetlandControls((state) => state.sunOverride);
   const clockSunT = useClockSunT();
   const sunT = sunOverride ?? clockSunT;
-  const palette = useMemo(() => resolvePalette(sunT, weather), [sunT, weather]);
+  const concept = getRegionConcept(regionId);
+  const palette = useMemo(
+    () => applyRegionPalette(resolvePalette(sunT, weather), concept),
+    [concept, sunT, weather],
+  );
 
   return (
     <Canvas
@@ -95,12 +109,19 @@ export function WetlandScene() {
     >
       <color attach="background" args={[palette.skyTop]} />
       <SceneEnvironment palette={palette} sunT={sunT} />
-      <CameraDrift />
+      <CameraDrift scriptedIntro={scriptedIntro} />
       <SkyDome palette={palette} />
       <SunGlow palette={palette} sunT={sunT} />
-      <WetlandLayers palette={palette} mode={mode} sunT={sunT} weather={weather} />
+      <WetlandLayers
+        concept={concept}
+        mode={mode}
+        palette={palette}
+        scriptedIntro={scriptedIntro}
+        sunT={sunT}
+        weather={weather}
+      />
       <Thermals palette={palette} />
-      <FlightPlane palette={palette} sunT={sunT} />
+      <FlightPlane palette={palette} planeId={planeId} sunT={sunT} />
     </Canvas>
   );
 }
@@ -134,13 +155,17 @@ function SceneEnvironment({
 }
 
 function WetlandLayers({
+  concept,
   palette,
   mode,
+  scriptedIntro,
   sunT,
   weather,
 }: {
+  concept: RegionConcept;
   palette: WetlandPalette;
   mode: ReflectionMode;
+  scriptedIntro: boolean;
   sunT: number;
   weather: WeatherState;
 }) {
@@ -149,18 +174,20 @@ function WetlandLayers({
       <MountainStack palette={palette} />
       <MistBands palette={palette} weather={weather} />
       <Clouds palette={palette} weather={weather} />
+      <RegionLandmarks concept={concept} palette={palette} weather={weather} />
       <ReflectionModeLayer mode={mode} palette={palette} sunT={sunT} weather={weather} />
       <WaterPlane mode={mode} palette={palette} sunT={sunT} weather={weather} />
       <LightStreaks mode={mode} palette={palette} sunT={sunT} weather={weather} />
       <RainRings palette={palette} weather={weather} />
       <Reeds palette={palette} weather={weather} />
       <Crane palette={palette} />
+      <CraneCompanions palette={palette} scriptedIntro={scriptedIntro} />
       <AirMotes palette={palette} sunT={sunT} weather={weather} />
     </group>
   );
 }
 
-function CameraDrift() {
+function CameraDrift({ scriptedIntro }: { scriptedIntro: boolean }) {
   const { camera } = useThree();
 
   useFrame(({ clock }) => {
@@ -168,8 +195,10 @@ function CameraDrift() {
       return;
     }
     const elapsed = clock.getElapsedTime();
+    const introPush = scriptedIntro ? Math.min(elapsed * 0.24, 1.8) : 0;
     camera.position.x = Math.sin(elapsed * 0.09) * 0.32;
     camera.position.y = CAMERA_POSITION[1] + Math.sin(elapsed * 0.07) * 0.08;
+    camera.position.z = CAMERA_POSITION[2] - introPush;
     camera.lookAt(
       CAMERA_LOOK_AT.x + Math.sin(elapsed * 0.06) * 0.38,
       CAMERA_LOOK_AT.y,
@@ -239,13 +268,22 @@ function SunGlow({
 }
 
 function MountainStack({ palette }: { palette: WetlandPalette }) {
+  const groupRef = useRef<Group>(null);
   const geometries = useMemo(
     () => [makeMountainGeometry(0), makeMountainGeometry(1), makeMountainGeometry(2)],
     [],
   );
 
+  useFrame(({ clock }) => {
+    if (groupRef.current) {
+      groupRef.current.children.forEach((child, index) => {
+        child.position.x = Math.sin(clock.elapsedTime * (0.025 + index * 0.01)) * (0.18 + index * 0.11);
+      });
+    }
+  });
+
   return (
-    <>
+    <group ref={groupRef}>
       {geometries.map((geometry, index) => (
         <mesh
           geometry={geometry}
@@ -261,7 +299,7 @@ function MountainStack({ palette }: { palette: WetlandPalette }) {
           />
         </mesh>
       ))}
-    </>
+    </group>
   );
 }
 
@@ -339,6 +377,129 @@ function Clouds({
           </mesh>
         ))}
       </group>
+    </group>
+  );
+}
+
+function RegionLandmarks({
+  concept,
+  palette,
+  weather,
+}: {
+  concept: RegionConcept;
+  palette: WetlandPalette;
+  weather: WeatherState;
+}) {
+  if (concept === "wetland") {
+    return null;
+  }
+
+  if (concept === "patchwork") {
+    return <PatchworkValley palette={palette} weather={weather} />;
+  }
+
+  if (concept === "canyon") {
+    return <CanyonDusk palette={palette} />;
+  }
+
+  return <BlossomOverlook palette={palette} />;
+}
+
+function PatchworkValley({
+  palette,
+  weather,
+}: {
+  palette: WetlandPalette;
+  weather: WeatherState;
+}) {
+  const groupRef = useRef<Group>(null);
+
+  useFrame(({ clock }) => {
+    if (groupRef.current) {
+      groupRef.current.position.x = Math.sin(clock.elapsedTime * 0.045) * 0.26;
+    }
+  });
+
+  return (
+    <group ref={groupRef} position={[0, 0.08, -26]}>
+      {Array.from({ length: 18 }).map((_, index) => {
+        const row = Math.floor(index / 6);
+        const col = index % 6;
+        const colors = ["#8FAF63", "#C8C879", "#A6B85A", "#D4B56C", "#6F9E78", palette.fog];
+        return (
+          <mesh
+            key={index}
+            position={[(col - 2.5) * 4.2, -0.02, -row * 3.2]}
+            rotation={[-Math.PI / 2, 0, (index % 3) * 0.05]}
+          >
+            <planeGeometry args={[3.9, 2.7]} />
+            <meshBasicMaterial
+              color={colors[index % colors.length]}
+              opacity={weather === "rain" ? 0.72 : 0.9}
+              transparent
+            />
+          </mesh>
+        );
+      })}
+      {[-7.5, -1.8, 5.8].map((x, index) => (
+        <group key={x} position={[x, 0.22, -5.5 - index * 4.3]} scale={[0.7, 0.7, 0.7]}>
+          <mesh position={[0, 0.24, 0]}>
+            <boxGeometry args={[1.2, 0.48, 0.72]} />
+            <meshBasicMaterial color="#F4EFE3" />
+          </mesh>
+          <mesh position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 4]}>
+            <boxGeometry args={[0.98, 0.98, 0.76]} />
+            <meshBasicMaterial color="#C0533A" />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+function CanyonDusk({ palette }: { palette: WetlandPalette }) {
+  return (
+    <group position={[0, 0.16, -29]}>
+      {Array.from({ length: 5 }).map((_, index) => (
+        <mesh key={index} position={[-9 + index * 4.6, 0.5 + index * 0.18, -index * 2.4]}>
+          <boxGeometry args={[3.8, 1.1 + index * 0.34, 0.8]} />
+          <meshBasicMaterial
+            color={mixHex(["#713F38", "#A85C42", "#D7834D"][index % 3], palette.fog, index * 0.1)}
+            opacity={0.92 - index * 0.08}
+            transparent
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function BlossomOverlook({ palette }: { palette: WetlandPalette }) {
+  return (
+    <group position={[0, 0.18, -18]}>
+      {[-8.5, -5.2, 6.6, 9.1].map((x, index) => (
+        <group key={x} position={[x, 0, -index * 3.4]}>
+          <mesh position={[0, 0.85, 0]}>
+            <cylinderGeometry args={[0.08, 0.16, 1.6, 5]} />
+            <meshBasicMaterial color="#6C5145" />
+          </mesh>
+          {[0, 1, 2, 3].map((petal) => (
+            <mesh
+              key={petal}
+              position={[Math.cos(petal * 1.57) * 0.42, 1.72 + Math.sin(petal) * 0.16, Math.sin(petal * 1.57) * 0.18]}
+              scale={[0.54, 0.3, 1]}
+            >
+              <circleGeometry args={[1, 18]} />
+              <meshBasicMaterial
+                color={mixHex("#F5CAD4", palette.glow, 0.18)}
+                depthWrite={false}
+                opacity={0.72}
+                transparent
+              />
+            </mesh>
+          ))}
+        </group>
+      ))}
     </group>
   );
 }
@@ -624,8 +785,17 @@ function Reeds({
 }
 
 function Crane({ palette }: { palette: WetlandPalette }) {
+  const groupRef = useRef<Group>(null);
+
+  useFrame(({ clock }) => {
+    if (groupRef.current) {
+      groupRef.current.position.y = 0.42 + Math.sin(clock.elapsedTime * 1.2) * 0.025;
+      groupRef.current.rotation.z = Math.sin(clock.elapsedTime * 0.8) * 0.018;
+    }
+  });
+
   return (
-    <group position={[2.2, 0.42, -8.6]} scale={[0.9, 0.9, 0.9]}>
+    <group ref={groupRef} position={[2.2, 0.42, -8.6]} scale={[0.9, 0.9, 0.9]}>
       <mesh scale={[0.74, 0.36, 1]}>
         <circleGeometry args={[1, 32]} />
         <meshBasicMaterial color="#F4EFE3" side={DoubleSide} />
@@ -656,6 +826,57 @@ function Crane({ palette }: { palette: WetlandPalette }) {
         <circleGeometry args={[1, 32]} />
         <meshBasicMaterial color={mixHex(palette.fog, "#FFFFFF", 0.35)} opacity={0.35} transparent />
       </mesh>
+    </group>
+  );
+}
+
+function CraneCompanions({
+  palette,
+  scriptedIntro,
+}: {
+  palette: WetlandPalette;
+  scriptedIntro: boolean;
+}) {
+  const groupRef = useRef<Group>(null);
+
+  useFrame(({ clock }) => {
+    if (!groupRef.current) {
+      return;
+    }
+    const elapsed = clock.elapsedTime;
+    groupRef.current.position.x = -14 + ((elapsed * (scriptedIntro ? 3.1 : 1.15)) % 30);
+    groupRef.current.position.y = 2.35 + Math.sin(elapsed * 0.9) * 0.16;
+    groupRef.current.children.forEach((child, index) => {
+      child.rotation.z = Math.sin(elapsed * 5.2 + index) * 0.18;
+    });
+  });
+
+  return (
+    <group ref={groupRef} position={[-13, 2.4, -13]}>
+      {[0, 1, 2, 3].map((index) => (
+        <group key={index} position={[-index * 1.1, Math.sin(index) * 0.22, -index * 0.55]} scale={[0.52, 0.52, 0.52]}>
+          <mesh scale={[0.56, 0.12, 1]}>
+            <circleGeometry args={[1, 18]} />
+            <meshBasicMaterial color="#F4EFE3" side={DoubleSide} />
+          </mesh>
+          <mesh position={[-0.26, 0.12, 0]} rotation={[0, 0, 0.34]} scale={[0.62, 0.08, 1]}>
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial color={palette.fog} side={DoubleSide} />
+          </mesh>
+          <mesh position={[0.26, 0.12, 0]} rotation={[0, 0, -0.34]} scale={[0.62, 0.08, 1]}>
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial color={palette.fog} side={DoubleSide} />
+          </mesh>
+          <mesh position={[0.58, 0.03, 0]} scale={[0.24, 0.035, 1]}>
+            <planeGeometry args={[1, 1]} />
+            <meshBasicMaterial color="#171B23" side={DoubleSide} />
+          </mesh>
+          <mesh position={[0.4, 0.12, 0]} scale={[0.08, 0.055, 1]}>
+            <circleGeometry args={[1, 12]} />
+            <meshBasicMaterial color="#B6312D" side={DoubleSide} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -798,15 +1019,18 @@ function Thermals({ palette }: { palette: WetlandPalette }) {
 
 function FlightPlane({
   palette,
+  planeId,
   sunT,
 }: {
   palette: WetlandPalette;
+  planeId: string;
   sunT: number;
 }) {
   const groupRef = useRef<Group>(null);
   const { camera } = useThree();
   const launchToken = useFlightState((state) => state.launchToken);
   const setTelemetry = useFlightState((state) => state.setTelemetry);
+  const tuning = useMemo(() => getPlaneTuning(planeId), [planeId]);
   const geometries = useMemo(
     () => [
       makeTriangleGeometry([0, 0.03, -0.95], [-0.86, 0, 0.58], [0, 0.18, 0.18]),
@@ -850,7 +1074,7 @@ function FlightPlane({
     if (state.launched) {
       frame.accumulator += clampedDelta;
       while (frame.accumulator >= FIXED_STEP) {
-        stepFlight(frame, state.input, frame.elapsed);
+        stepFlight(frame, state.input, frame.elapsed, tuning);
         frame.accumulator -= FIXED_STEP;
         frame.elapsed += FIXED_STEP;
       }
@@ -909,13 +1133,14 @@ function stepFlight(
   },
   input: { roll: number; pitch: number },
   elapsed: number,
+  tuning: DartTuning,
 ) {
   const forward = FORWARD.clone().applyQuaternion(frame.rotation).normalize();
   const up = WORLD_UP.clone().applyQuaternion(frame.rotation).normalize();
   const speed = frame.velocity.length();
   const forwardSpeed = Math.max(frame.velocity.dot(forward), 0);
   const angleOfAttack = Math.max(-0.45, Math.min(0.45, input.pitch * 0.6));
-  const lift = forwardSpeed * 0.18 * DART_TUNING.glideEfficiency * (1 + angleOfAttack);
+  const lift = forwardSpeed * 0.18 * tuning.glideEfficiency * (1 + angleOfAttack);
   const acceleration = new Vector3(0, GRAVITY, 0);
 
   acceleration.add(up.multiplyScalar(lift));
@@ -931,7 +1156,7 @@ function stepFlight(
     windBase[0] + Math.sin(elapsed * 0.7) * windVariation[0],
     windBase[1] + Math.sin(elapsed * 0.37) * windVariation[1],
     windBase[2] + Math.cos(elapsed * 0.53) * windVariation[2],
-  ).multiplyScalar(DART_TUNING.windSensitivity);
+  ).multiplyScalar(tuning.windSensitivity);
   acceleration.add(wind);
 
   const thermal = getThermalAt(frame.position);
@@ -939,12 +1164,13 @@ function stepFlight(
     const distance = Math.hypot(frame.position.x - thermal.x, frame.position.z - thermal.z);
     const axisStrength = 1 - Math.min(distance / thermal.radius, 1);
     const heightStrength = 1 - Math.min(Math.max(frame.position.y / thermal.height, 0), 1);
-    acceleration.y += axisStrength * heightStrength * DART_TUNING.windSensitivity * DART_TUNING.thermalMultiplier * 2.8;
+    acceleration.y += axisStrength * heightStrength * tuning.windSensitivity * tuning.thermalMultiplier * 2.8;
   }
 
   frame.velocity.add(acceleration.multiplyScalar(FIXED_STEP));
-  if (frame.velocity.length() < MIN_SPEED) {
-    frame.velocity.add(forward.multiplyScalar((MIN_SPEED - frame.velocity.length()) * 0.32));
+  const minSpeed = tuning.baseSpeed * 0.62;
+  if (frame.velocity.length() < minSpeed) {
+    frame.velocity.add(forward.multiplyScalar((minSpeed - frame.velocity.length()) * 0.32));
   }
 
   if (frame.position.y < RECOVERY_HEIGHT && frame.velocity.y < 0) {
@@ -960,7 +1186,11 @@ function stepFlight(
   const target = new Quaternion().setFromEuler(
     new Euler(-input.pitch * 0.34, 0, -input.roll * 0.58),
   );
-  frame.rotation.slerp(target, 1 - Math.exp(-DART_TUNING.stability * 7 * FIXED_STEP));
+  frame.rotation.slerp(target, 1 - Math.exp(-tuning.stability * 7 * FIXED_STEP));
+}
+
+function getPlaneTuning(planeId: string): DartTuning {
+  return (PLANES.find((plane) => plane.id === planeId)?.tuning ?? DART_TUNING) as DartTuning;
 }
 
 function getThermalAt(position: Vector3) {
@@ -1063,6 +1293,62 @@ function applyWeather(palette: WetlandPalette, weather: WeatherState): WetlandPa
     mountains: palette.mountains.map(adjust),
     streakIntensity: palette.streakIntensity * weatherSpec.streakScale,
   };
+}
+
+function getRegionConcept(regionId: string): RegionConcept {
+  if (regionId === "patchwork_valley") {
+    return "patchwork";
+  }
+  if (regionId === "canyon_dusk") {
+    return "canyon";
+  }
+  if (regionId === "blossom_overlook") {
+    return "blossom";
+  }
+  return "wetland";
+}
+
+function applyRegionPalette(palette: WetlandPalette, concept: RegionConcept): WetlandPalette {
+  if (concept === "patchwork") {
+    return {
+      ...palette,
+      fog: mixHex(palette.fog, "#C8C879", 0.22),
+      water: mixHex(palette.water, "#6F9E78", 0.28),
+      streak: mixHex(palette.streak, "#D4B56C", 0.24),
+      mountains: palette.mountains.map((color, index) =>
+        mixHex(color, ["#466B55", "#789A65", "#B9C78C"][index] ?? color, 0.35),
+      ),
+    };
+  }
+
+  if (concept === "canyon") {
+    return {
+      ...palette,
+      skyHorizon: mixHex(palette.skyHorizon, "#C95D44", 0.36),
+      fog: mixHex(palette.fog, "#A86452", 0.22),
+      water: mixHex(palette.water, "#5E3F53", 0.32),
+      streak: mixHex(palette.streak, "#E18A4A", 0.28),
+      mountains: palette.mountains.map((color, index) =>
+        mixHex(color, ["#362A4F", "#68415A", "#A45B4A"][index] ?? color, 0.46),
+      ),
+    };
+  }
+
+  if (concept === "blossom") {
+    return {
+      ...palette,
+      skyTop: mixHex(palette.skyTop, "#9DD0DD", 0.26),
+      skyHorizon: mixHex(palette.skyHorizon, "#F5CAD4", 0.34),
+      fog: mixHex(palette.fog, "#F5CAD4", 0.22),
+      water: mixHex(palette.water, "#7FB5BC", 0.18),
+      glow: mixHex(palette.glow, "#F5CAD4", 0.2),
+      mountains: palette.mountains.map((color, index) =>
+        mixHex(color, ["#315D75", "#7398A2", "#CAD8CE"][index] ?? color, 0.28),
+      ),
+    };
+  }
+
+  return palette;
 }
 
 function getSunPosition(sunT: number) {

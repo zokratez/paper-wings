@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { useFlightState } from "@/state/flight-state";
+import { useAppFlow } from "@/state/app-flow";
 
 const MAX_ROLL = 1.3;
 const MAX_PITCH = 1;
@@ -22,6 +23,7 @@ export function FlightHud() {
   const thermal = useFlightState((state) => state.thermal);
   const launch = useFlightState((state) => state.launch);
   const setInput = useFlightState((state) => state.setInput);
+  const recordFlight = useAppFlow((state) => state.recordFlight);
 
   const updateInput = (event: GestureResponderEvent, dx: number, dy: number) => {
     setInput({
@@ -43,9 +45,28 @@ export function FlightHud() {
     [launched, setInput],
   );
 
+  const launchResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => !launched,
+        onMoveShouldSetPanResponder: () => !launched,
+        onPanResponderRelease: (_, gesture) => {
+          if (Math.abs(gesture.dx) > 28 || Math.abs(gesture.dy) > 28) {
+            launch();
+          }
+        },
+      }),
+    [launch, launched],
+  );
+
   return (
     <View pointerEvents="box-none" style={styles.root}>
       <View {...responder.panHandlers} style={styles.touchZone} />
+      {!launched ? (
+        <View {...launchResponder.panHandlers} style={styles.launchGestureZone}>
+          <Text style={styles.launchHint}>Pull back and release</Text>
+        </View>
+      ) : null}
       <View style={styles.chips}>
         <View style={styles.chip}>
           <Text style={styles.label}>DIST</Text>
@@ -64,6 +85,14 @@ export function FlightHud() {
       <Pressable onPress={launch} style={styles.launchButton}>
         <Text style={styles.launchText}>{launched ? "RELAUNCH" : "LAUNCH"}</Text>
       </Pressable>
+      {launched ? (
+        <Pressable
+          onPress={() => recordFlight({ distance, time: flightTime })}
+          style={styles.finishButton}
+        >
+          <Text style={styles.finishText}>SUMMARY</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -82,6 +111,25 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 0,
     top: 0,
+  },
+  launchGestureZone: {
+    alignItems: "center",
+    backgroundColor: "rgba(244, 239, 227, 0.18)",
+    borderColor: "rgba(255, 242, 213, 0.42)",
+    borderRadius: 8,
+    borderWidth: 1,
+    bottom: 96,
+    justifyContent: "center",
+    left: "32%",
+    position: "absolute",
+    right: "32%",
+    top: 110,
+  },
+  launchHint: {
+    color: "#FFF2D5",
+    fontSize: 16,
+    fontWeight: "900",
+    textTransform: "uppercase",
   },
   chips: {
     flexDirection: "row",
@@ -134,6 +182,22 @@ const styles = StyleSheet.create({
     position: "absolute",
     right: 16,
     top: 18,
+  },
+  finishButton: {
+    backgroundColor: "rgba(244, 239, 227, 0.9)",
+    borderColor: "#FFF2D5",
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    position: "absolute",
+    right: 16,
+    top: 68,
+  },
+  finishText: {
+    color: "#241D17",
+    fontSize: 12,
+    fontWeight: "900",
   },
   launchText: {
     color: "#241D17",

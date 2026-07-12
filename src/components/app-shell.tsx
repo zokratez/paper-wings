@@ -1,0 +1,715 @@
+import type React from "react";
+import { useEffect, useState } from "react";
+import {
+  Image,
+  ImageBackground,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+
+import { FlightHud } from "@/components/flight-hud";
+import { WetlandDevOverlay } from "@/components/wetland-dev-overlay";
+import { WetlandScene } from "@/components/wetland-scene";
+import { getProgressKey, useAppFlow } from "@/state/app-flow";
+import { PLANES, REGIONS } from "@/content/catalog";
+import { useFlightState } from "@/state/flight-state";
+
+const art = {
+  wetland: require("../../art/concepts/wetland-dawn.png"),
+  patchwork: require("../../art/concepts/patchwork-valley.png"),
+  canyon: require("../../art/concepts/canyon-dusk.png"),
+  blossom: require("../../art/concepts/blossom-overlook.png"),
+  beat1: require("../../art/concepts/beat1-paper.png"),
+  beat2: require("../../art/concepts/beat2-lineage.png"),
+  logo: require("../../art/concepts/logotype.png"),
+};
+
+export function AppShell() {
+  const hydrate = useAppFlow((state) => state.hydrate);
+  const hydrated = useAppFlow((state) => state.hydrated);
+  const screen = useAppFlow((state) => state.screen);
+  const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
+  const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
+  const resetFlight = useFlightState((state) => state.reset);
+
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  useEffect(() => {
+    if (screen === "flight") {
+      resetFlight();
+    }
+  }, [resetFlight, screen]);
+
+  if (!hydrated) {
+    return (
+      <View style={styles.loading}>
+        <Text style={styles.loadingText}>Paper Wings World</Text>
+      </View>
+    );
+  }
+
+  if (screen === "flight") {
+    return (
+      <View style={styles.root}>
+        <WetlandScene planeId={selectedPlaneId} regionId={selectedRegionId} />
+        <FlightHud />
+        {__DEV__ ? <WetlandDevOverlay /> : null}
+      </View>
+    );
+  }
+
+  if (screen === "intro") {
+    return <IntroSequence />;
+  }
+
+  return (
+    <ImageBackground source={art.wetland} resizeMode="cover" style={styles.root}>
+      <View style={styles.scrim} />
+      {screen === "hub" ? <Hub /> : null}
+      {screen === "planeSelect" ? <PlaneSelect /> : null}
+      {screen === "foldCards" ? <FoldCards /> : null}
+      {screen === "regionSelect" ? <RegionSelect /> : null}
+      {screen === "summary" ? <Summary /> : null}
+      {screen === "progress" ? <Progress /> : null}
+      {screen === "settings" ? <Settings /> : null}
+    </ImageBackground>
+  );
+}
+
+function IntroSequence() {
+  const finishIntro = useAppFlow((state) => state.finishIntro);
+  const skipIntro = useAppFlow((state) => state.skipIntro);
+  const [beat, setBeat] = useState(0);
+
+  useEffect(() => {
+    const timers = [
+      setTimeout(() => setBeat(1), 6000),
+      setTimeout(() => setBeat(2), 12000),
+      setTimeout(() => setBeat(3), 20000),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  return (
+    <View style={styles.root}>
+      {beat < 2 ? (
+        <ImageBackground
+          source={beat === 0 ? art.beat1 : art.beat2}
+          resizeMode="cover"
+          style={styles.root}
+        >
+          <View style={styles.washiScrim} />
+          <Pressable onPress={skipIntro} style={styles.skip}>
+            <Text style={styles.skipText}>Skip</Text>
+          </Pressable>
+          <View style={styles.introTitleBlock}>
+            <Image resizeMode="contain" source={art.logo} style={styles.logo} />
+            <View style={styles.seal}>
+              <Text style={styles.sealText}>飛</Text>
+            </View>
+            {beat === 1 ? (
+              <Text style={styles.introCopy}>
+                Long ago, paper learned to fly.{"\n"}Now, fold your own wings.
+              </Text>
+            ) : null}
+          </View>
+          <PaperFold beat={beat} />
+        </ImageBackground>
+      ) : (
+        <>
+          <WetlandScene regionId="wetland_dawn" scriptedIntro />
+          <View style={styles.introOverlay}>
+            <Pressable onPress={skipIntro} style={styles.skip}>
+              <Text style={styles.skipText}>Skip</Text>
+            </Pressable>
+            {beat === 3 ? (
+              <View style={styles.beginCard}>
+                <Text style={styles.beginTitle}>Ready for the first fold?</Text>
+                <Pressable onPress={finishIntro} style={styles.primaryButton}>
+                  <Text style={styles.primaryButtonText}>Begin</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+function PaperFold({ beat }: { beat: number }) {
+  return (
+    <View style={styles.foldStage}>
+      <View style={[styles.paperPoly, beat === 1 ? styles.paperCrane : null]} />
+      <View style={[styles.paperWing, beat === 1 ? styles.paperWingOpen : null]} />
+    </View>
+  );
+}
+
+function Hub() {
+  const go = useAppFlow((state) => state.go);
+  return (
+    <ScreenFrame title="Paper Wings World" subtitle="Fold real paper airplanes. Fly them over the real world.">
+      <View style={styles.hubActions}>
+        <ActionButton label="Fly" onPress={() => go("planeSelect")} />
+        <ActionButton label="Progress" onPress={() => go("progress")} secondary />
+        <ActionButton label="Settings" onPress={() => go("settings")} secondary />
+      </View>
+    </ScreenFrame>
+  );
+}
+
+function PlaneSelect() {
+  const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
+  const selectPlane = useAppFlow((state) => state.selectPlane);
+  const go = useAppFlow((state) => state.go);
+
+  return (
+    <ScreenFrame title="Choose a plane" subtitle="Eight folds, eight flight personalities.">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroller}>
+        {PLANES.map((plane) => (
+          <Pressable
+            key={plane.id}
+            onPress={() => selectPlane(plane.id)}
+            style={[styles.planeCard, selectedPlaneId === plane.id ? styles.selectedCard : null]}
+          >
+            <PlaneGlyph />
+            <Text style={styles.cardTitle}>{plane.name}</Text>
+            <Text style={styles.cardMeta}>{plane.difficulty}</Text>
+            <Text style={styles.cardBody}>{plane.personality}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <ActionButton label="Fold this plane" onPress={() => go("foldCards")} />
+    </ScreenFrame>
+  );
+}
+
+function FoldCards() {
+  const go = useAppFlow((state) => state.go);
+  const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
+  const plane = PLANES.find((entry) => entry.id === selectedPlaneId) ?? PLANES[0];
+
+  return (
+    <ScreenFrame title={`Fold ${plane.name}`} subtitle="Grab a real sheet of paper and follow the cards.">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroller}>
+        {plane.folds.map((fold, index) => (
+          <View key={fold} style={styles.foldCard}>
+            <Text style={styles.foldStep}>{index + 1}</Text>
+            <PlaneGlyph small />
+            <Text style={styles.foldText}>{fold}</Text>
+          </View>
+        ))}
+      </ScrollView>
+      <ActionButton label="I folded it!" onPress={() => go("regionSelect")} />
+    </ScreenFrame>
+  );
+}
+
+function RegionSelect() {
+  const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
+  const selectRegion = useAppFlow((state) => state.selectRegion);
+  const go = useAppFlow((state) => state.go);
+
+  return (
+    <ScreenFrame title="Choose a region" subtitle="Region 3 includes both candidates for Sam's pick.">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroller}>
+        {REGIONS.map((region) => (
+          <Pressable
+            key={region.id}
+            onPress={() => selectRegion(region.id)}
+            style={[styles.regionCard, selectedRegionId === region.id ? styles.selectedCard : null]}
+          >
+            <Image source={art[region.concept]} resizeMode="cover" style={styles.regionImage} />
+            <Text style={styles.cardTitle}>{region.name}</Text>
+            <Text style={styles.cardBody}>{region.tagline}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <ActionButton label="Launch" onPress={() => go("flight")} />
+    </ScreenFrame>
+  );
+}
+
+function Summary() {
+  const go = useAppFlow((state) => state.go);
+  const lastFlight = useAppFlow((state) => state.lastFlight);
+  const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
+  const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
+  const progress = useAppFlow((state) => state.progress);
+  const record = progress[getProgressKey(selectedPlaneId, selectedRegionId)];
+
+  return (
+    <ScreenFrame title="Flight summary" subtitle="The plane always comes home.">
+      <View style={styles.summaryGrid}>
+        <Metric label="Distance" value={`${Math.round(lastFlight?.distance ?? 0)} m`} />
+        <Metric label="Time" value={`${(lastFlight?.time ?? 0).toFixed(1)} s`} />
+        <Metric label="Best" value={`${Math.round(record?.bestDistance ?? 0)} m`} />
+        <Metric label="Badge" value={(record?.badge ?? "none").toUpperCase()} />
+      </View>
+      <View style={styles.hubActions}>
+        <ActionButton label="Fly again" onPress={() => go("regionSelect")} />
+        <ActionButton label="Progress" onPress={() => go("progress")} secondary />
+      </View>
+    </ScreenFrame>
+  );
+}
+
+function Progress() {
+  const go = useAppFlow((state) => state.go);
+  const progress = useAppFlow((state) => state.progress);
+
+  return (
+    <ScreenFrame title="Progress" subtitle="Bronze, silver, and gold for every plane and region.">
+      <ScrollView style={styles.progressList}>
+        {PLANES.map((plane) => (
+          <View key={plane.id} style={styles.progressRow}>
+            <Text style={styles.progressPlane}>{plane.name}</Text>
+            <View style={styles.badgeRow}>
+              {REGIONS.map((region) => {
+                const badge = progress[getProgressKey(plane.id, region.id)]?.badge ?? "none";
+                return (
+                  <Text key={region.id} style={[styles.badge, styles[`badge_${badge}`]]}>
+                    {badge === "none" ? "—" : badge[0].toUpperCase()}
+                  </Text>
+                );
+              })}
+            </View>
+          </View>
+        ))}
+      </ScrollView>
+      <ActionButton label="Back to hub" onPress={() => go("hub")} />
+    </ScreenFrame>
+  );
+}
+
+function Settings() {
+  const go = useAppFlow((state) => state.go);
+  const resetIntroForReplay = useAppFlow((state) => state.resetIntroForReplay);
+
+  return (
+    <ScreenFrame title="Settings" subtitle="Local-only. No accounts, ads, analytics, or permissions.">
+      <View style={styles.hubActions}>
+        <ActionButton label="Watch intro again" onPress={resetIntroForReplay} />
+        <ActionButton label="Back to hub" onPress={() => go("hub")} secondary />
+      </View>
+    </ScreenFrame>
+  );
+}
+
+function ScreenFrame({
+  children,
+  subtitle,
+  title,
+}: {
+  children: React.ReactNode;
+  subtitle: string;
+  title: string;
+}) {
+  return (
+    <View style={styles.screenFrame}>
+      <View>
+        <Text style={styles.screenTitle}>{title}</Text>
+        <Text style={styles.screenSubtitle}>{subtitle}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function ActionButton({
+  label,
+  onPress,
+  secondary,
+}: {
+  label: string;
+  onPress: () => void;
+  secondary?: boolean;
+}) {
+  return (
+    <Pressable onPress={onPress} style={[styles.actionButton, secondary ? styles.secondaryButton : null]}>
+      <Text style={[styles.actionButtonText, secondary ? styles.secondaryButtonText : null]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.metric}>
+      <Text style={styles.metricLabel}>{label}</Text>
+      <Text style={styles.metricValue}>{value}</Text>
+    </View>
+  );
+}
+
+function PlaneGlyph({ small }: { small?: boolean }) {
+  return (
+    <View style={[styles.glyph, small ? styles.glyphSmall : null]}>
+      <View style={styles.glyphLeft} />
+      <View style={styles.glyphRight} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#0D1C32",
+  },
+  loading: {
+    alignItems: "center",
+    backgroundColor: "#F4EFE3",
+    flex: 1,
+    justifyContent: "center",
+  },
+  loadingText: {
+    color: "#2B2B33",
+    fontSize: 28,
+    fontWeight: "900",
+  },
+  scrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(15, 28, 36, 0.34)",
+  },
+  washiScrim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(244, 239, 227, 0.32)",
+  },
+  screenFrame: {
+    gap: 18,
+    paddingHorizontal: 28,
+    paddingTop: 28,
+  },
+  screenTitle: {
+    color: "#FFF2D5",
+    fontSize: 30,
+    fontWeight: "900",
+  },
+  screenSubtitle: {
+    color: "#DCEBDF",
+    fontSize: 15,
+    fontWeight: "700",
+    marginTop: 4,
+    maxWidth: 760,
+  },
+  hubActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  actionButton: {
+    alignItems: "center",
+    backgroundColor: "#F6BD55",
+    borderColor: "#FFF2D5",
+    borderRadius: 8,
+    borderWidth: 1,
+    minWidth: 132,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+  },
+  secondaryButton: {
+    backgroundColor: "rgba(244, 239, 227, 0.88)",
+    borderColor: "rgba(43, 43, 51, 0.18)",
+  },
+  actionButtonText: {
+    color: "#241D17",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  secondaryButtonText: {
+    color: "#2B2B33",
+  },
+  horizontalScroller: {
+    flexGrow: 0,
+  },
+  planeCard: {
+    backgroundColor: "rgba(244, 239, 227, 0.92)",
+    borderColor: "rgba(43, 43, 51, 0.16)",
+    borderRadius: 8,
+    borderWidth: 1,
+    height: 210,
+    marginRight: 12,
+    padding: 14,
+    width: 190,
+  },
+  regionCard: {
+    backgroundColor: "rgba(244, 239, 227, 0.92)",
+    borderColor: "rgba(43, 43, 51, 0.16)",
+    borderRadius: 8,
+    borderWidth: 1,
+    height: 260,
+    marginRight: 12,
+    overflow: "hidden",
+    width: 240,
+  },
+  selectedCard: {
+    borderColor: "#F6BD55",
+    borderWidth: 3,
+  },
+  regionImage: {
+    height: 132,
+    width: "100%",
+  },
+  cardTitle: {
+    color: "#2B2B33",
+    fontSize: 18,
+    fontWeight: "900",
+    marginHorizontal: 12,
+    marginTop: 10,
+  },
+  cardMeta: {
+    color: "#B03A2E",
+    fontSize: 11,
+    fontWeight: "900",
+    marginHorizontal: 12,
+    marginTop: 4,
+    textTransform: "uppercase",
+  },
+  cardBody: {
+    color: "#3A4248",
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 17,
+    marginHorizontal: 12,
+    marginTop: 8,
+  },
+  foldCard: {
+    backgroundColor: "rgba(244, 239, 227, 0.94)",
+    borderColor: "rgba(43, 43, 51, 0.14)",
+    borderRadius: 8,
+    borderWidth: 1,
+    height: 210,
+    justifyContent: "space-between",
+    marginRight: 12,
+    padding: 14,
+    width: 188,
+  },
+  foldStep: {
+    color: "#B03A2E",
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  foldText: {
+    color: "#2B2B33",
+    fontSize: 14,
+    fontWeight: "800",
+    lineHeight: 18,
+  },
+  summaryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  metric: {
+    backgroundColor: "rgba(11, 22, 35, 0.72)",
+    borderColor: "rgba(255, 244, 220, 0.26)",
+    borderRadius: 8,
+    borderWidth: 1,
+    minWidth: 124,
+    padding: 14,
+  },
+  metricLabel: {
+    color: "#BFD8CF",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  metricValue: {
+    color: "#FFF2D5",
+    fontSize: 24,
+    fontWeight: "900",
+    marginTop: 2,
+  },
+  progressList: {
+    maxHeight: 360,
+  },
+  progressRow: {
+    alignItems: "center",
+    backgroundColor: "rgba(244, 239, 227, 0.92)",
+    borderRadius: 8,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  progressPlane: {
+    color: "#2B2B33",
+    fontSize: 15,
+    fontWeight: "900",
+  },
+  badgeRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  badge: {
+    borderRadius: 8,
+    color: "#2B2B33",
+    fontSize: 12,
+    fontWeight: "900",
+    minWidth: 28,
+    overflow: "hidden",
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    textAlign: "center",
+  },
+  badge_none: {
+    backgroundColor: "#D3D7D3",
+  },
+  badge_bronze: {
+    backgroundColor: "#B9814D",
+  },
+  badge_silver: {
+    backgroundColor: "#C9D4D8",
+  },
+  badge_gold: {
+    backgroundColor: "#F6BD55",
+  },
+  introTitleBlock: {
+    alignItems: "center",
+    left: 0,
+    position: "absolute",
+    right: 0,
+    top: 46,
+  },
+  logo: {
+    height: 108,
+    width: 420,
+  },
+  seal: {
+    alignItems: "center",
+    backgroundColor: "#B03A2E",
+    height: 42,
+    justifyContent: "center",
+    marginTop: -8,
+    width: 42,
+  },
+  sealText: {
+    color: "#F4EFE3",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  introCopy: {
+    color: "#2B2B33",
+    fontSize: 22,
+    fontWeight: "900",
+    lineHeight: 30,
+    marginTop: 16,
+    textAlign: "center",
+  },
+  skip: {
+    backgroundColor: "rgba(244, 239, 227, 0.86)",
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    position: "absolute",
+    right: 18,
+    top: 18,
+    zIndex: 5,
+  },
+  skipText: {
+    color: "#2B2B33",
+    fontSize: 13,
+    fontWeight: "900",
+  },
+  foldStage: {
+    bottom: 46,
+    height: 170,
+    left: 0,
+    position: "absolute",
+    right: 0,
+  },
+  paperPoly: {
+    alignSelf: "center",
+    backgroundColor: "#FFF8EA",
+    borderColor: "rgba(43, 43, 51, 0.12)",
+    borderRadius: 8,
+    borderWidth: 1,
+    height: 118,
+    transform: [{ rotate: "-7deg" }],
+    width: 168,
+  },
+  paperCrane: {
+    height: 68,
+    transform: [{ rotate: "8deg" }, { skewX: "-22deg" }],
+    width: 150,
+  },
+  paperWing: {
+    alignSelf: "center",
+    backgroundColor: "rgba(255, 248, 234, 0.86)",
+    height: 64,
+    marginTop: -72,
+    transform: [{ rotate: "16deg" }, { skewX: "28deg" }],
+    width: 112,
+  },
+  paperWingOpen: {
+    transform: [{ rotate: "-18deg" }, { skewX: "-34deg" }],
+  },
+  introOverlay: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  beginCard: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: "rgba(244, 239, 227, 0.92)",
+    borderColor: "rgba(43, 43, 51, 0.18)",
+    borderRadius: 8,
+    borderWidth: 1,
+    bottom: 34,
+    gap: 12,
+    padding: 18,
+    position: "absolute",
+    width: 340,
+  },
+  beginTitle: {
+    color: "#2B2B33",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  primaryButton: {
+    alignItems: "center",
+    backgroundColor: "#B03A2E",
+    borderRadius: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 11,
+  },
+  primaryButtonText: {
+    color: "#F4EFE3",
+    fontSize: 16,
+    fontWeight: "900",
+  },
+  glyph: {
+    height: 66,
+    marginBottom: 6,
+    width: 96,
+  },
+  glyphSmall: {
+    transform: [{ scale: 0.72 }],
+  },
+  glyphLeft: {
+    backgroundColor: "#F7F0DB",
+    borderColor: "rgba(43, 43, 51, 0.14)",
+    borderWidth: 1,
+    height: 52,
+    left: 32,
+    position: "absolute",
+    top: 6,
+    transform: [{ rotate: "-24deg" }, { skewX: "-20deg" }],
+    width: 42,
+  },
+  glyphRight: {
+    backgroundColor: "#E5EFF1",
+    borderColor: "rgba(43, 43, 51, 0.14)",
+    borderWidth: 1,
+    height: 52,
+    left: 48,
+    position: "absolute",
+    top: 6,
+    transform: [{ rotate: "24deg" }, { skewX: "20deg" }],
+    width: 42,
+  },
+});
