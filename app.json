@@ -12,6 +12,9 @@
     },
     "android": {
       "package": "com.ooabisabi.paperwings"
-    }
+    },
+    "plugins": [
+      "expo-video"
+    ]
   }
 }

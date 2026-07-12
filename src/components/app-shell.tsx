@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   Image,
   ImageBackground,
+  ImageSourcePropType,
   Linking,
   Pressable,
   ScrollView,
@@ -10,6 +11,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useVideoPlayer, VideoView } from "expo-video";
 
 import { FlightHud } from "@/components/flight-hud";
 import { ProofFlowDirector, ProofMode, ProofRunner } from "@/components/proof-runner";
@@ -18,6 +20,7 @@ import { WetlandScene } from "@/components/wetland-scene";
 import { getProgressKey, useAppFlow } from "@/state/app-flow";
 import { PLANES, REGIONS } from "@/content/catalog";
 import { useFlightState } from "@/state/flight-state";
+import { foldVideos } from "@/generated/fold-videos";
 
 const art = {
   wetland: require("../../art/concepts/wetland-dawn.png"),
@@ -86,6 +89,17 @@ const foldArt: Record<string, number[]> = {
     require("../../art/fold-cards/bird-4.png"),
     require("../../art/fold-cards/bird-5.png"),
   ],
+};
+
+const foldAssetPrefixes: Record<string, string> = {
+  classic_dart: "dart",
+  ring: "ring",
+  loop_plane: "loop",
+  nakamura_lock: "nakamura",
+  stealth_glider: "stealth",
+  light_spinner: "spinner",
+  canard: "canard",
+  bird: "bird",
 };
 
 export function AppShell() {
@@ -301,10 +315,9 @@ function FoldCards() {
         {plane.folds.map((fold, index) => (
           <View key={fold} style={styles.foldCard}>
             <Text style={styles.foldStep}>{index + 1}</Text>
-            <Image
-              resizeMode="contain"
-              source={foldArt[plane.id][index]}
-              style={styles.foldArt}
+            <FoldStepMedia
+              imageSource={foldArt[plane.id][index]}
+              videoSource={foldVideos[`${foldAssetPrefixes[plane.id]}-${index + 1}`]}
             />
             <Text style={styles.foldText}>{fold}</Text>
           </View>
@@ -312,6 +325,44 @@ function FoldCards() {
       </ScrollView>
       <ActionButton label="I folded it!" onPress={() => go("regionSelect")} />
     </ScreenFrame>
+  );
+}
+
+function FoldStepMedia({
+  imageSource,
+  videoSource,
+}: {
+  imageSource: ImageSourcePropType;
+  videoSource?: number;
+}) {
+  const [hasFirstFrame, setHasFirstFrame] = useState(false);
+  const player = useVideoPlayer(videoSource ?? null, (instance) => {
+    instance.loop = true;
+    instance.muted = true;
+    if (videoSource) {
+      instance.play();
+    }
+  });
+
+  useEffect(() => {
+    setHasFirstFrame(false);
+  }, [videoSource]);
+
+  if (!videoSource) {
+    return <Image resizeMode="contain" source={imageSource} style={styles.foldArt} />;
+  }
+
+  return (
+    <View style={styles.foldMedia}>
+      <Image resizeMode="contain" source={imageSource} style={styles.foldPoster} />
+      <VideoView
+        contentFit="contain"
+        nativeControls={false}
+        onFirstFrameRender={() => setHasFirstFrame(true)}
+        player={player}
+        style={[styles.foldVideo, hasFirstFrame ? styles.foldVideoReady : null]}
+      />
+    </View>
   );
 }
 
@@ -602,6 +653,24 @@ const styles = StyleSheet.create({
     alignSelf: "center",
     height: 82,
     width: 132,
+  },
+  foldMedia: {
+    alignSelf: "center",
+    height: 82,
+    position: "relative",
+    width: 132,
+  },
+  foldPoster: {
+    ...StyleSheet.absoluteFillObject,
+    height: 82,
+    width: 132,
+  },
+  foldVideo: {
+    ...StyleSheet.absoluteFillObject,
+    opacity: 0,
+  },
+  foldVideoReady: {
+    opacity: 1,
   },
   foldText: {
     color: "#2B2B33",
