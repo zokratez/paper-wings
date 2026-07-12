@@ -82,10 +82,12 @@ const CAMERA_POSITION: [number, number, number] = [0, 2.35, 8.6];
 const CAMERA_LOOK_AT = new Vector3(0, 0.46, -13);
 
 export function WetlandScene({
+  cameraMode = "chase",
   planeId = "classic_dart",
   regionId = "wetland_dawn",
   scriptedIntro = false,
 }: {
+  cameraMode?: "chase" | "tableau";
   planeId?: string;
   regionId?: string;
   scriptedIntro?: boolean;
@@ -109,7 +111,7 @@ export function WetlandScene({
     >
       <color attach="background" args={[palette.skyTop]} />
       <SceneEnvironment palette={palette} sunT={sunT} />
-      <CameraDrift scriptedIntro={scriptedIntro} />
+      <CameraDrift continueAfterLaunch={cameraMode === "tableau"} scriptedIntro={scriptedIntro} />
       <SkyDome palette={palette} />
       <SunGlow palette={palette} sunT={sunT} />
       <WetlandLayers
@@ -121,7 +123,12 @@ export function WetlandScene({
         weather={weather}
       />
       <Thermals palette={palette} />
-      <FlightPlane palette={palette} planeId={planeId} sunT={sunT} />
+      <FlightPlane
+        chaseCamera={cameraMode === "chase"}
+        palette={palette}
+        planeId={planeId}
+        sunT={sunT}
+      />
     </Canvas>
   );
 }
@@ -187,11 +194,17 @@ function WetlandLayers({
   );
 }
 
-function CameraDrift({ scriptedIntro }: { scriptedIntro: boolean }) {
+function CameraDrift({
+  continueAfterLaunch,
+  scriptedIntro,
+}: {
+  continueAfterLaunch: boolean;
+  scriptedIntro: boolean;
+}) {
   const { camera } = useThree();
 
   useFrame(({ clock }) => {
-    if (useFlightState.getState().launched) {
+    if (useFlightState.getState().launched && !continueAfterLaunch) {
       return;
     }
     const elapsed = clock.getElapsedTime();
@@ -1018,10 +1031,12 @@ function Thermals({ palette }: { palette: WetlandPalette }) {
 }
 
 function FlightPlane({
+  chaseCamera,
   palette,
   planeId,
   sunT,
 }: {
+  chaseCamera: boolean;
   palette: WetlandPalette;
   planeId: string;
   sunT: number;
@@ -1092,15 +1107,20 @@ function FlightPlane({
     groupRef.current.position.copy(frame.position);
     groupRef.current.quaternion.copy(frame.rotation);
 
-    const forward = FORWARD.clone().applyQuaternion(frame.rotation).normalize();
-    const up = WORLD_UP.clone().applyQuaternion(frame.rotation).normalize();
-    const cameraTarget = frame.position.clone().add(forward.multiplyScalar(2.6)).add(up.multiplyScalar(0.2));
-    const cameraPosition = frame.position
-      .clone()
-      .sub(FORWARD.clone().applyQuaternion(frame.rotation).normalize().multiplyScalar(5.4))
-      .add(WORLD_UP.clone().multiplyScalar(1.8));
-    camera.position.lerp(cameraPosition, 1 - Math.exp(-delta * 4.8));
-    camera.lookAt(cameraTarget);
+    if (chaseCamera) {
+      const forward = FORWARD.clone().applyQuaternion(frame.rotation).normalize();
+      const up = WORLD_UP.clone().applyQuaternion(frame.rotation).normalize();
+      const cameraTarget = frame.position
+        .clone()
+        .add(forward.multiplyScalar(2.6))
+        .add(up.multiplyScalar(0.2));
+      const cameraPosition = frame.position
+        .clone()
+        .sub(FORWARD.clone().applyQuaternion(frame.rotation).normalize().multiplyScalar(5.4))
+        .add(WORLD_UP.clone().multiplyScalar(1.8));
+      camera.position.lerp(cameraPosition, 1 - Math.exp(-delta * 4.8));
+      camera.lookAt(cameraTarget);
+    }
   });
 
   const paper = mixHex("#F7F0DB", palette.sun, sunT > 0.8 ? 0.08 : 0.18);

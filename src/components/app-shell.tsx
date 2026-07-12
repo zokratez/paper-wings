@@ -37,6 +37,19 @@ const foldArt: Record<string, number[]> = {
     require("../../art/fold-cards/dart-4.png"),
     require("../../art/fold-cards/dart-5.png"),
   ],
+  ring: [
+    require("../../art/fold-cards/ring-1.png"),
+    require("../../art/fold-cards/ring-2.png"),
+    require("../../art/fold-cards/ring-3.png"),
+    require("../../art/fold-cards/ring-4.png"),
+  ],
+  loop_plane: [
+    require("../../art/fold-cards/loop-1.png"),
+    require("../../art/fold-cards/loop-2.png"),
+    require("../../art/fold-cards/loop-3.png"),
+    require("../../art/fold-cards/loop-4.png"),
+    require("../../art/fold-cards/loop-5.png"),
+  ],
   nakamura_lock: [
     require("../../art/fold-cards/nakamura-1.png"),
     require("../../art/fold-cards/nakamura-2.png"),
@@ -44,6 +57,34 @@ const foldArt: Record<string, number[]> = {
     require("../../art/fold-cards/nakamura-4.png"),
     require("../../art/fold-cards/nakamura-5.png"),
     require("../../art/fold-cards/nakamura-6.png"),
+  ],
+  stealth_glider: [
+    require("../../art/fold-cards/stealth-1.png"),
+    require("../../art/fold-cards/stealth-2.png"),
+    require("../../art/fold-cards/stealth-3.png"),
+    require("../../art/fold-cards/stealth-4.png"),
+    require("../../art/fold-cards/stealth-5.png"),
+  ],
+  light_spinner: [
+    require("../../art/fold-cards/spinner-1.png"),
+    require("../../art/fold-cards/spinner-2.png"),
+    require("../../art/fold-cards/spinner-3.png"),
+    require("../../art/fold-cards/spinner-4.png"),
+    require("../../art/fold-cards/spinner-5.png"),
+  ],
+  canard: [
+    require("../../art/fold-cards/canard-1.png"),
+    require("../../art/fold-cards/canard-2.png"),
+    require("../../art/fold-cards/canard-3.png"),
+    require("../../art/fold-cards/canard-4.png"),
+    require("../../art/fold-cards/canard-5.png"),
+  ],
+  bird: [
+    require("../../art/fold-cards/bird-1.png"),
+    require("../../art/fold-cards/bird-2.png"),
+    require("../../art/fold-cards/bird-3.png"),
+    require("../../art/fold-cards/bird-4.png"),
+    require("../../art/fold-cards/bird-5.png"),
   ],
 };
 
@@ -93,7 +134,7 @@ export function AppShell() {
       <View style={styles.root}>
         <WetlandScene planeId={selectedPlaneId} regionId={selectedRegionId} />
         <FlightHud />
-        {__DEV__ ? <WetlandDevOverlay /> : null}
+        {__DEV__ && !proofMode ? <WetlandDevOverlay /> : null}
         <ProofFlowDirector mode={proofMode} />
       </View>
     );
@@ -260,15 +301,11 @@ function FoldCards() {
         {plane.folds.map((fold, index) => (
           <View key={fold} style={styles.foldCard}>
             <Text style={styles.foldStep}>{index + 1}</Text>
-            {foldArt[plane.id]?.[index] ? (
-              <Image
-                resizeMode="contain"
-                source={foldArt[plane.id][index]}
-                style={styles.foldArt}
-              />
-            ) : (
-              <PlaneGlyph small />
-            )}
+            <Image
+              resizeMode="contain"
+              source={foldArt[plane.id][index]}
+              style={styles.foldArt}
+            />
             <Text style={styles.foldText}>{fold}</Text>
           </View>
         ))}

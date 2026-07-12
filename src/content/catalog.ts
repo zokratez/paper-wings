@@ -62,11 +62,10 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.55,
     },
     folds: [
-      "Fold a long strip along the bottom edge.",
-      "Repeat until the paper is a sturdy band.",
-      "Curve the band into a ring.",
-      "Tuck one end into the other.",
-      "Pinch a tiny nose crease so it flies forward.",
+      "Fold the paper in half lengthwise, then open it flat.",
+      "Fold the top and bottom edges inward to make a sturdy band.",
+      "Curve the band into a ring and tuck one end into the other.",
+      "Pull one side forward into a tapered nose.",
     ],
   },
   {
@@ -184,11 +183,10 @@ export const PLANES: PlaneCatalogEntry[] = [
     },
     folds: [
       "Fold the paper in half and open.",
-      "Fold a long sharp nose.",
-      "Fold the shoulders into the center.",
-      "Make a small locking fold under the nose.",
-      "Close the plane and fold long wings.",
-      "Add tiny winglets at the tips.",
+      "Fold both top corners into the center crease.",
+      "Fold the nose down and shape the small center lock.",
+      "Fold both shoulders into the center again.",
+      "Close the plane and fold the long wings into place.",
     ],
   },
 ];

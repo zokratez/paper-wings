@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { WetlandScene } from "@/components/wetland-scene";
 import { FlightHud } from "@/components/flight-hud";
@@ -100,11 +100,7 @@ export function ProofFlowDirector({ mode }: { mode: ProofMode | null }) {
     return null;
   }
 
-  return (
-    <View pointerEvents="none" style={styles.proofTag}>
-      <Text style={styles.proofText}>M3/M4 proof autoplay</Text>
-    </View>
-  );
+  return null;
 }
 
 function M1FlightProof() {
@@ -131,7 +127,6 @@ function M1FlightProof() {
     <View style={styles.root}>
       <WetlandScene planeId="classic_dart" regionId="wetland_dawn" />
       <FlightHud />
-      <ProofCaption title="M1 Flight Core" detail="Launch, bank left/right, pitch changes, thermal route" />
     </View>
   );
 }
@@ -165,7 +160,6 @@ function WetlandAbProof() {
   return (
     <View style={styles.root}>
       <WetlandScene regionId="wetland_dawn" />
-      <ProofCaption title="Wetland A/B" detail="Mode A vs Mode B at golden, noon, dusk, rain" />
     </View>
   );
 }
@@ -202,18 +196,7 @@ function M2WetlandProof() {
 
   return (
     <View style={styles.root}>
-      <WetlandScene planeId={PLANES[0].id} regionId={REGIONS[0].id} />
-      <FlightHud />
-      <ProofCaption title="M2 Wetland Art" detail="Light, weather, crane pass, motes, parallax, plane in frame" />
-    </View>
-  );
-}
-
-function ProofCaption({ detail, title }: { detail: string; title: string }) {
-  return (
-    <View pointerEvents="none" style={styles.caption}>
-      <Text style={styles.captionTitle}>{title}</Text>
-      <Text style={styles.captionDetail}>{detail}</Text>
+      <WetlandScene cameraMode="tableau" planeId={PLANES[0].id} regionId={REGIONS[0].id} />
     </View>
   );
 }
@@ -222,41 +205,5 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: "#0D1C32",
-  },
-  caption: {
-    backgroundColor: "rgba(11, 22, 35, 0.7)",
-    borderColor: "rgba(255, 244, 220, 0.28)",
-    borderRadius: 8,
-    borderWidth: 1,
-    left: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    position: "absolute",
-    top: 16,
-  },
-  captionTitle: {
-    color: "#FFF2D5",
-    fontSize: 14,
-    fontWeight: "900",
-  },
-  captionDetail: {
-    color: "#BFD8CF",
-    fontSize: 11,
-    fontWeight: "700",
-    marginTop: 2,
-  },
-  proofTag: {
-    backgroundColor: "rgba(176, 58, 46, 0.86)",
-    borderRadius: 8,
-    bottom: 14,
-    left: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    position: "absolute",
-  },
-  proofText: {
-    color: "#F4EFE3",
-    fontSize: 11,
-    fontWeight: "900",
   },
 });
