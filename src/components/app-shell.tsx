@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   Image,
   ImageBackground,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +12,7 @@ import {
 } from "react-native";
 
 import { FlightHud } from "@/components/flight-hud";
+import { ProofFlowDirector, ProofMode, ProofRunner } from "@/components/proof-runner";
 import { WetlandDevOverlay } from "@/components/wetland-dev-overlay";
 import { WetlandScene } from "@/components/wetland-scene";
 import { getProgressKey, useAppFlow } from "@/state/app-flow";
@@ -27,6 +29,24 @@ const art = {
   logo: require("../../art/concepts/logotype.png"),
 };
 
+const foldArt: Record<string, number[]> = {
+  classic_dart: [
+    require("../../art/fold-cards/dart-1.png"),
+    require("../../art/fold-cards/dart-2.png"),
+    require("../../art/fold-cards/dart-3.png"),
+    require("../../art/fold-cards/dart-4.png"),
+    require("../../art/fold-cards/dart-5.png"),
+  ],
+  nakamura_lock: [
+    require("../../art/fold-cards/nakamura-1.png"),
+    require("../../art/fold-cards/nakamura-2.png"),
+    require("../../art/fold-cards/nakamura-3.png"),
+    require("../../art/fold-cards/nakamura-4.png"),
+    require("../../art/fold-cards/nakamura-5.png"),
+    require("../../art/fold-cards/nakamura-6.png"),
+  ],
+};
+
 export function AppShell() {
   const hydrate = useAppFlow((state) => state.hydrate);
   const hydrated = useAppFlow((state) => state.hydrated);
@@ -34,10 +54,21 @@ export function AppShell() {
   const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
   const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
   const resetFlight = useFlightState((state) => state.reset);
+  const [proofMode, setProofMode] = useState<ProofMode | null>(null);
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
+
+  useEffect(() => {
+    Linking.getInitialURL().then((url) => {
+      setProofMode(parseProofMode(url));
+    });
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      setProofMode(parseProofMode(url));
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (screen === "flight") {
@@ -53,18 +84,28 @@ export function AppShell() {
     );
   }
 
+  if (proofMode && proofMode !== "m3-m4") {
+    return <ProofRunner mode={proofMode} />;
+  }
+
   if (screen === "flight") {
     return (
       <View style={styles.root}>
         <WetlandScene planeId={selectedPlaneId} regionId={selectedRegionId} />
         <FlightHud />
         {__DEV__ ? <WetlandDevOverlay /> : null}
+        <ProofFlowDirector mode={proofMode} />
       </View>
     );
   }
 
   if (screen === "intro") {
-    return <IntroSequence />;
+    return (
+      <View style={styles.root}>
+        <IntroSequence />
+        <ProofFlowDirector mode={proofMode} />
+      </View>
+    );
   }
 
   return (
@@ -77,8 +118,26 @@ export function AppShell() {
       {screen === "summary" ? <Summary /> : null}
       {screen === "progress" ? <Progress /> : null}
       {screen === "settings" ? <Settings /> : null}
+      <ProofFlowDirector mode={proofMode} />
     </ImageBackground>
   );
+}
+
+function parseProofMode(url: string | null): ProofMode | null {
+  if (!url) {
+    return null;
+  }
+  const match = url.match(/[?&]proof=([^&]+)/);
+  const value = match ? decodeURIComponent(match[1]) : null;
+  if (
+    value === "m1-flight" ||
+    value === "wetland-ab" ||
+    value === "m2-wetland" ||
+    value === "m3-m4"
+  ) {
+    return value;
+  }
+  return null;
 }
 
 function IntroSequence() {
@@ -201,7 +260,15 @@ function FoldCards() {
         {plane.folds.map((fold, index) => (
           <View key={fold} style={styles.foldCard}>
             <Text style={styles.foldStep}>{index + 1}</Text>
-            <PlaneGlyph small />
+            {foldArt[plane.id]?.[index] ? (
+              <Image
+                resizeMode="contain"
+                source={foldArt[plane.id][index]}
+                style={styles.foldArt}
+              />
+            ) : (
+              <PlaneGlyph small />
+            )}
             <Text style={styles.foldText}>{fold}</Text>
           </View>
         ))}
@@ -493,6 +560,11 @@ const styles = StyleSheet.create({
     color: "#B03A2E",
     fontSize: 22,
     fontWeight: "900",
+  },
+  foldArt: {
+    alignSelf: "center",
+    height: 82,
+    width: 132,
   },
   foldText: {
     color: "#2B2B33",
