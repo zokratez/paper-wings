@@ -1,71 +1,140 @@
-import { useMemo } from "react";
+import { useAudioPlayer } from "expo-audio";
+import * as Haptics from "expo-haptics";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   GestureResponderEvent,
-  Dimensions,
   PanResponder,
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 
+import { CHALLENGE_GOALS, REGIONS } from "@/content/catalog";
 import { useFlightState } from "@/state/flight-state";
 import { useAppFlow } from "@/state/app-flow";
 
 const MAX_ROLL = 1.3;
 const MAX_PITCH = 1;
-const SCREEN_WIDTH = Dimensions.get("window").width;
 
-export function FlightHud() {
+export function FlightHud({ regionId }: { regionId: string }) {
+  const { width: screenWidth } = useWindowDimensions();
+  const [briefingVisible, setBriefingVisible] = useState(true);
   const launched = useFlightState((state) => state.launched);
+  const landed = useFlightState((state) => state.landed);
   const distance = useFlightState((state) => state.distance);
   const flightTime = useFlightState((state) => state.flightTime);
-  const thermal = useFlightState((state) => state.thermal);
+  const paused = useFlightState((state) => state.paused);
+  const ringCount = useFlightState((state) => state.ringCount);
+  const thermalCount = useFlightState((state) => state.thermalCount);
+  const thermalChain = useFlightState((state) => state.thermalChain);
   const launch = useFlightState((state) => state.launch);
   const setInput = useFlightState((state) => state.setInput);
+  const togglePause = useFlightState((state) => state.togglePause);
   const recordFlight = useAppFlow((state) => state.recordFlight);
+  const challengeTier = useAppFlow((state) => state.selectedChallengeTier);
+  const submitted = useRef(false);
+  const previousFeedback = useRef({ rings: 0, thermals: 0 });
+  const ringPlayer = useAudioPlayer(require("../../art/audio/ring-chime.wav"));
+  const thermalPlayer = useAudioPlayer(require("../../art/audio/thermal-chime.wav"));
+  const region = REGIONS.find((entry) => entry.id === regionId) ?? REGIONS[0];
+  const goals = CHALLENGE_GOALS[challengeTier];
+
+  useEffect(() => {
+    if (ringCount > previousFeedback.current.rings) {
+      void ringPlayer.seekTo(0).then(() => ringPlayer.play());
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    previousFeedback.current.rings = ringCount;
+  }, [ringCount, ringPlayer]);
+
+  useEffect(() => {
+    if (thermalCount > previousFeedback.current.thermals) {
+      void thermalPlayer.seekTo(0).then(() => thermalPlayer.play());
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    previousFeedback.current.thermals = thermalCount;
+  }, [thermalCount, thermalPlayer]);
+
+  useEffect(() => {
+    if (!landed) {
+      submitted.current = false;
+      return;
+    }
+    if (submitted.current) {
+      return;
+    }
+    submitted.current = true;
+    void recordFlight({
+      distance,
+      rings: ringCount,
+      thermalChain,
+      time: flightTime,
+    });
+  }, [distance, flightTime, landed, recordFlight, ringCount, thermalChain]);
 
   const updateInput = (event: GestureResponderEvent, dx: number, dy: number) => {
     setInput({
-      roll: Math.max(-MAX_ROLL, Math.min(MAX_ROLL, (dx / SCREEN_WIDTH) * 2.6)),
-      pitch: Math.max(-MAX_PITCH, Math.min(MAX_PITCH, (-dy / SCREEN_WIDTH) * 2)),
+      roll: Math.max(-MAX_ROLL, Math.min(MAX_ROLL, (dx / screenWidth) * 2.6)),
+      pitch: Math.max(-MAX_PITCH, Math.min(MAX_PITCH, (-dy / screenWidth) * 2)),
     });
   };
 
   const responder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => launched,
-        onMoveShouldSetPanResponder: () => launched,
+        onStartShouldSetPanResponder: () => launched && !paused,
+        onMoveShouldSetPanResponder: () => launched && !paused,
         onPanResponderGrant: (event) => updateInput(event, 0, 0),
         onPanResponderMove: (event, gesture) => updateInput(event, gesture.dx, gesture.dy),
         onPanResponderRelease: () => setInput({ roll: 0, pitch: 0 }),
         onPanResponderTerminate: () => setInput({ roll: 0, pitch: 0 }),
       }),
-    [launched, setInput],
+    [launched, paused, setInput],
   );
 
   const launchResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => !launched,
-        onMoveShouldSetPanResponder: () => !launched,
+        onStartShouldSetPanResponder: () => !launched && !briefingVisible,
+        onMoveShouldSetPanResponder: () => !launched && !briefingVisible,
         onPanResponderRelease: (_, gesture) => {
           if (Math.abs(gesture.dx) > 28 || Math.abs(gesture.dy) > 28) {
             launch();
           }
         },
       }),
-    [launch, launched],
+    [briefingVisible, launch, launched],
   );
 
   return (
     <View pointerEvents="box-none" style={styles.root}>
       <View {...responder.panHandlers} style={styles.touchZone} />
-      {!launched ? (
-        <View {...launchResponder.panHandlers} style={styles.launchGestureZone}>
-          <Text style={styles.launchHint}>Pull back and release</Text>
+      {briefingVisible ? (
+        <View style={styles.briefingCard}>
+          <Text style={styles.briefingEyebrow}>INSPIRED BY</Text>
+          <Text style={styles.briefingPlace}>{region.inspiredBy}</Text>
+          <Text style={styles.briefingFact}>{region.kidFact}</Text>
+          <View style={styles.goalRow}>
+            <Text style={styles.goalText}>Fly {goals.distance} m</Text>
+            <Text style={styles.goalText}>Cross {goals.rings} rings</Text>
+            <Text style={styles.goalText}>Ride {goals.thermalChain} thermals</Text>
+          </View>
+          <Text style={styles.targetTime}>Course target: {goals.targetTime} seconds</Text>
+          <Pressable onPress={() => setBriefingVisible(false)} style={styles.readyButton}>
+            <Text style={styles.readyButtonText}>See the course</Text>
+          </Pressable>
         </View>
+      ) : !launched && !landed ? (
+        <Pressable
+          {...launchResponder.panHandlers}
+          accessibilityLabel="Launch plane"
+          onPress={launch}
+          style={styles.launchGestureZone}
+        >
+          <Text style={styles.launchHint}>Pull back and release</Text>
+        </Pressable>
       ) : null}
       <View style={styles.chips}>
         <View style={styles.chip}>
@@ -76,22 +145,23 @@ export function FlightHud() {
           <Text style={styles.label}>TIME</Text>
           <Text style={styles.value}>{flightTime.toFixed(1)} s</Text>
         </View>
-        {thermal ? (
-          <View style={styles.thermalChip}>
-            <Text style={styles.thermalText}>THERMAL</Text>
-          </View>
-        ) : null}
       </View>
-      <Pressable onPress={launch} style={styles.launchButton}>
-        <Text style={styles.launchText}>{launched ? "RELAUNCH" : "LAUNCH"}</Text>
+      <Pressable accessibilityLabel="Pause" onPress={togglePause} style={styles.pauseButton}>
+        <Text style={styles.pauseText}>{paused ? "▶" : "Ⅱ"}</Text>
       </Pressable>
-      {launched ? (
-        <Pressable
-          onPress={() => recordFlight({ distance, time: flightTime })}
-          style={styles.finishButton}
-        >
-          <Text style={styles.finishText}>SUMMARY</Text>
-        </Pressable>
+      {paused ? (
+        <View style={styles.pauseMenu}>
+          <Text style={styles.pauseTitle}>Paused</Text>
+          <Pressable onPress={togglePause} style={styles.pauseAction}>
+            <Text style={styles.pauseActionText}>Resume</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => recordFlight({ distance, rings: ringCount, thermalChain, time: flightTime })}
+            style={styles.pauseActionSecondary}
+          >
+            <Text style={styles.pauseActionText}>End flight</Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );
@@ -106,11 +176,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   touchZone: {
-    bottom: 260,
-    left: 0,
-    position: "absolute",
-    right: 0,
-    top: 0,
+    ...StyleSheet.absoluteFillObject,
   },
   launchGestureZone: {
     alignItems: "center",
@@ -131,6 +197,68 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     textTransform: "uppercase",
   },
+  briefingCard: {
+    alignItems: "center",
+    alignSelf: "center",
+    backgroundColor: "rgba(244, 239, 227, 0.94)",
+    borderColor: "rgba(255, 242, 213, 0.72)",
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 7,
+    marginTop: 42,
+    maxWidth: 540,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    width: "72%",
+  },
+  briefingEyebrow: {
+    color: "#A44331",
+    fontSize: 9,
+    fontWeight: "900",
+  },
+  briefingPlace: {
+    color: "#24343B",
+    fontSize: 20,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  briefingFact: {
+    color: "#4B5D62",
+    fontSize: 12,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  goalRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 7,
+    justifyContent: "center",
+  },
+  goalText: {
+    backgroundColor: "#DCE9E2",
+    borderRadius: 8,
+    color: "#24343B",
+    fontSize: 11,
+    fontWeight: "900",
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  readyButton: {
+    backgroundColor: "#B03A2E",
+    borderRadius: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  targetTime: {
+    color: "#A44331",
+    fontSize: 10,
+    fontWeight: "900",
+  },
+  readyButtonText: {
+    color: "#FFF2D5",
+    fontSize: 13,
+    fontWeight: "900",
+  },
   chips: {
     flexDirection: "row",
     gap: 8,
@@ -147,15 +275,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
-  thermalChip: {
-    alignSelf: "center",
-    backgroundColor: "rgba(246, 189, 85, 0.22)",
-    borderColor: "rgba(246, 189, 85, 0.7)",
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 9,
-    paddingVertical: 7,
-  },
   label: {
     color: "#BFD8CF",
     fontSize: 9,
@@ -167,39 +286,55 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     fontWeight: "800",
   },
-  thermalText: {
-    color: "#FFF2D5",
-    fontSize: 10,
-    fontWeight: "800",
-  },
-  launchButton: {
-    backgroundColor: "rgba(246, 189, 85, 0.88)",
-    borderColor: "#FFF2D5",
+  pauseButton: {
+    alignItems: "center",
+    backgroundColor: "rgba(11, 22, 35, 0.62)",
+    borderColor: "rgba(255, 244, 220, 0.28)",
     borderRadius: 8,
     borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    height: 34,
+    justifyContent: "center",
     position: "absolute",
     right: 16,
     top: 18,
+    width: 34,
   },
-  finishButton: {
-    backgroundColor: "rgba(244, 239, 227, 0.9)",
-    borderColor: "#FFF2D5",
-    borderRadius: 8,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    position: "absolute",
-    right: 16,
-    top: 68,
-  },
-  finishText: {
-    color: "#241D17",
-    fontSize: 12,
+  pauseText: {
+    color: "#FFF2D5",
+    fontSize: 14,
     fontWeight: "900",
   },
-  launchText: {
+  pauseMenu: {
+    alignItems: "stretch",
+    alignSelf: "center",
+    backgroundColor: "rgba(11, 22, 35, 0.9)",
+    borderColor: "rgba(255, 244, 220, 0.3)",
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 8,
+    marginTop: 72,
+    padding: 14,
+    width: 180,
+  },
+  pauseTitle: {
+    color: "#FFF2D5",
+    fontSize: 18,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  pauseAction: {
+    alignItems: "center",
+    backgroundColor: "#F6BD55",
+    borderRadius: 8,
+    paddingVertical: 8,
+  },
+  pauseActionSecondary: {
+    alignItems: "center",
+    backgroundColor: "#F4EFE3",
+    borderRadius: 8,
+    paddingVertical: 8,
+  },
+  pauseActionText: {
     color: "#241D17",
     fontSize: 12,
     fontWeight: "900",

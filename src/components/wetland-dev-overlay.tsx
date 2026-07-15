@@ -10,6 +10,7 @@ import {
 
 import { useFrameStats } from "@/state/frame-stats";
 import {
+  GOLDEN_HOUR_SUN_T,
   ReflectionMode,
   useWetlandControls,
   WeatherState,
@@ -19,22 +20,26 @@ const WEATHER: WeatherState[] = ["clear", "overcast", "rain"];
 
 export function WetlandDevOverlay() {
   const fps = useFrameStats((state) => state.fps);
+  const drawCalls = useFrameStats((state) => state.drawCalls);
   const mode = useWetlandControls((state) => state.mode);
   const weather = useWetlandControls((state) => state.weather);
   const sunOverride = useWetlandControls((state) => state.sunOverride);
+  const useDeviceClock = useWetlandControls((state) => state.useDeviceClock);
   const setMode = useWetlandControls((state) => state.setMode);
   const setWeather = useWetlandControls((state) => state.setWeather);
   const setSunOverride = useWetlandControls((state) => state.setSunOverride);
+  const setUseDeviceClock = useWetlandControls((state) => state.setUseDeviceClock);
   const [trackWidth, setTrackWidth] = useState(1);
 
-  const sliderValue = sunOverride ?? getClockSunT();
+  const sliderValue = useDeviceClock ? getClockSunT() : (sunOverride ?? GOLDEN_HOUR_SUN_T);
   const label = useMemo(
-    () => `${getTimeLabel(sliderValue)}${sunOverride === null ? " clock" : ""}`,
-    [sliderValue, sunOverride],
+    () => `${getTimeLabel(sliderValue)}${useDeviceClock ? " clock" : ""}`,
+    [sliderValue, useDeviceClock],
   );
 
   const updateFromTouch = (event: GestureResponderEvent) => {
     const next = Math.max(0, Math.min(1, event.nativeEvent.locationX / trackWidth));
+    setUseDeviceClock(false);
     setSunOverride(Number(next.toFixed(3)));
   };
 
@@ -46,7 +51,7 @@ export function WetlandDevOverlay() {
         onPanResponderGrant: updateFromTouch,
         onPanResponderMove: updateFromTouch,
       }),
-    [trackWidth],
+    [setSunOverride, setUseDeviceClock, trackWidth],
   );
 
   return (
@@ -54,7 +59,7 @@ export function WetlandDevOverlay() {
       <View style={styles.panel}>
         <View style={styles.header}>
           <Text style={styles.title}>Wetland Test</Text>
-          <Text style={styles.fps}>{fps} fps</Text>
+          <Text style={styles.fps}>{fps} fps · {drawCalls} calls</Text>
         </View>
 
         <View style={styles.row}>
@@ -84,7 +89,7 @@ export function WetlandDevOverlay() {
             <View style={[styles.trackFill, { width: `${sliderValue * 100}%` }]} />
             <View style={[styles.thumb, { left: `${sliderValue * 100}%` }]} />
           </View>
-          <Pressable onPress={() => setSunOverride(null)} style={styles.clockButton}>
+          <Pressable onPress={() => setUseDeviceClock(true)} style={styles.clockButton}>
             <Text style={styles.buttonText}>Device clock</Text>
           </Pressable>
         </View>

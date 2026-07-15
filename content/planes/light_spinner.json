@@ -1,0 +1,15 @@
+{
+  "id": "light_spinner",
+  "baseSpeed": 6.4,
+  "glideEfficiency": 0.78,
+  "stability": 0.48,
+  "windSensitivity": 0.92,
+  "thermalMultiplier": 1.32,
+  "foldArrows": [
+    { "anchor": { "x": 0.5, "y": 0.55 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.3 }, "direction": "in-half" },
+    { "anchor": { "x": 0.52, "y": 0.4 }, "direction": "down" },
+    { "anchor": { "x": 0.52, "y": 0.42 }, "direction": "down" },
+    { "anchor": { "x": 0.48, "y": 0.58 }, "direction": "up" }
+  ]
+}

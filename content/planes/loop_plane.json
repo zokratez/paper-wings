@@ -1,0 +1,15 @@
+{
+  "id": "loop_plane",
+  "baseSpeed": 6.2,
+  "glideEfficiency": 0.82,
+  "stability": 0.58,
+  "windSensitivity": 0.74,
+  "thermalMultiplier": 1.35,
+  "foldArrows": [
+    { "anchor": { "x": 0.5, "y": 0.55 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.3 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.42 }, "direction": "down" },
+    { "anchor": { "x": 0.5, "y": 0.42 }, "direction": "in-half" },
+    { "anchor": { "x": 0.52, "y": 0.58 }, "direction": "up" }
+  ]
+}

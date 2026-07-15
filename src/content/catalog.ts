@@ -20,12 +20,33 @@ export type RegionCatalogEntry = {
   name: string;
   concept: "wetland" | "patchwork" | "canyon" | "blossom";
   tagline: string;
+  inspiredBy: string;
+  kidFact: string;
+  craneFact: string;
+};
+
+export type ChallengeTier = "bronze" | "silver" | "gold";
+
+export type ChallengeGoals = {
+  distance: number;
+  rings: number;
+  thermalChain: number;
+  targetTime: number;
 };
 
 export type ProgressRecord = {
   bestDistance: number;
   bestTime: number;
+  bestRings: number;
+  bestThermalChain: number;
+  completedTiers: ChallengeTier[];
   badge: "none" | "bronze" | "silver" | "gold";
+};
+
+export const CHALLENGE_GOALS: Record<ChallengeTier, ChallengeGoals> = {
+  bronze: { distance: 80, rings: 5, thermalChain: 2, targetTime: 45 },
+  silver: { distance: 130, rings: 8, thermalChain: 3, targetTime: 55 },
+  gold: { distance: 185, rings: 12, thermalChain: 4, targetTime: 70 },
 };
 
 export const PLANES: PlaneCatalogEntry[] = [
@@ -42,11 +63,11 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.4,
     },
     folds: [
-      "Fold the paper in half lengthwise, then open it flat.",
-      "Fold both top corners into the center crease.",
-      "Fold the new slanted edges into the center again.",
-      "Fold the plane closed along the center crease.",
-      "Fold each wing down so the long edges line up.",
+      "Fold in half. Open it.",
+      "Corners to the middle.",
+      "Fold the edges in again.",
+      "Fold it in half.",
+      "Fold both wings down.",
     ],
   },
   {
@@ -62,10 +83,10 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.55,
     },
     folds: [
-      "Fold the paper in half lengthwise, then open it flat.",
-      "Fold the top and bottom edges inward to make a sturdy band.",
-      "Curve the band into a ring and tuck one end into the other.",
-      "Pull one side forward into a tapered nose.",
+      "Fold in half. Open it.",
+      "Fold both edges inward.",
+      "Curl it into a ring.",
+      "Tuck the ends together.",
     ],
   },
   {
@@ -81,11 +102,11 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.35,
     },
     folds: [
-      "Make a center crease and open the paper.",
-      "Fold the top corners toward the middle.",
-      "Fold the nose down to make a soft triangle.",
-      "Fold the plane closed.",
-      "Curl the back wing tips gently upward.",
+      "Fold in half. Open it.",
+      "Corners to the middle.",
+      "Fold the point down.",
+      "Fold it in half.",
+      "Curl both tips up.",
     ],
   },
   {
@@ -101,12 +122,12 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.62,
     },
     folds: [
-      "Fold the paper in half, then open it.",
-      "Fold top corners into the center line.",
-      "Fold the nose down, leaving a small point below.",
-      "Fold the corners in again over the nose.",
-      "Lock the small point up over the folds.",
-      "Close it and fold broad gliding wings.",
+      "Fold in half. Open it.",
+      "Corners to the middle.",
+      "Fold the point down.",
+      "Fold the corners in again.",
+      "Fold the little point up.",
+      "Fold both wings down.",
     ],
   },
   {
@@ -122,11 +143,11 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.72,
     },
     folds: [
-      "Fold a center crease and open.",
-      "Fold the top corners to the center.",
-      "Fold the top point down halfway.",
-      "Fold both shoulders inward.",
-      "Close the body and make wide wings.",
+      "Fold in half. Open it.",
+      "Corners to the middle.",
+      "Fold the point halfway down.",
+      "Fold both sides inward.",
+      "Fold wide wings down.",
     ],
   },
   {
@@ -142,11 +163,11 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.32,
     },
     folds: [
-      "Make a center crease and open.",
-      "Fold a slim dart nose.",
-      "Close the plane.",
-      "Fold narrow wings.",
-      "Lift one wing tip and lower the other for spin.",
+      "Fold in half. Open it.",
+      "Fold a narrow point.",
+      "Fold it in half.",
+      "Fold narrow wings down.",
+      "Bend the tips opposite ways.",
     ],
   },
   {
@@ -162,11 +183,11 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.48,
     },
     folds: [
-      "Fold a center crease and open.",
-      "Shape a narrow nose.",
-      "Fold the front tips outward into canards.",
-      "Close the body.",
-      "Fold the main wings broad and level.",
+      "Fold in half. Open it.",
+      "Fold a narrow point.",
+      "Fold front tips outward.",
+      "Fold it in half.",
+      "Fold wide wings down.",
     ],
   },
   {
@@ -182,11 +203,11 @@ export const PLANES: PlaneCatalogEntry[] = [
       thermalMultiplier: 1.78,
     },
     folds: [
-      "Fold the paper in half and open.",
-      "Fold both top corners into the center crease.",
-      "Fold the nose down and shape the small center lock.",
-      "Fold both shoulders into the center again.",
-      "Close the plane and fold the long wings into place.",
+      "Fold in half. Open it.",
+      "Corners to the middle.",
+      "Fold the point down.",
+      "Fold both sides inward.",
+      "Fold long wings down.",
     ],
   },
 ];
@@ -197,24 +218,36 @@ export const REGIONS: RegionCatalogEntry[] = [
     name: "Wetland Dawn",
     concept: "wetland",
     tagline: "Crane lake, teal water, orange cloud light.",
+    inspiredBy: "Kushiro Shitsugen, Japan",
+    kidFact: "Japan's biggest wetland gives cranes room to dance.",
+    craneFact: "Red-crowned cranes bow and leap together when they dance.",
   },
   {
     id: "patchwork_valley",
     name: "Patchwork Valley",
     concept: "patchwork",
     tagline: "Quilted fields, red roofs, soft green thermals.",
+    inspiredBy: "Biei, Hokkaido",
+    kidFact: "Different crops turn these hills into a giant quilt.",
+    craneFact: "Cranes fly with their long necks stretched straight ahead.",
   },
   {
     id: "canyon_dusk",
     name: "Canyon Dusk",
     concept: "canyon",
     tagline: "Layered mesas under ember dusk.",
+    inspiredBy: "Zhangye Danxia, China",
+    kidFact: "Minerals painted these rock layers over millions of years.",
+    craneFact: "Some cranes migrate thousands of miles every year.",
   },
   {
     id: "blossom_overlook",
     name: "Blossom Overlook",
     concept: "blossom",
     tagline: "Petals, high ridges, pale spring sky.",
+    inspiredBy: "Mount Yoshino, Japan",
+    kidFact: "More than thirty thousand cherry trees bloom on this mountain.",
+    craneFact: "A crane's wide wings help it ride rising warm air.",
   },
 ];
 
@@ -226,6 +259,19 @@ export function badgeFor(distance: number): ProgressRecord["badge"] {
     return "silver";
   }
   if (distance >= 45) {
+    return "bronze";
+  }
+  return "none";
+}
+
+export function badgeForTiers(completedTiers: ChallengeTier[]): ProgressRecord["badge"] {
+  if (completedTiers.includes("gold")) {
+    return "gold";
+  }
+  if (completedTiers.includes("silver")) {
+    return "silver";
+  }
+  if (completedTiers.includes("bronze")) {
     return "bronze";
   }
   return "none";

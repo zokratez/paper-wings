@@ -1,0 +1,15 @@
+{
+  "id": "bird",
+  "baseSpeed": 7.0,
+  "glideEfficiency": 1.18,
+  "stability": 0.76,
+  "windSensitivity": 0.72,
+  "thermalMultiplier": 1.78,
+  "foldArrows": [
+    { "anchor": { "x": 0.5, "y": 0.55 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.3 }, "direction": "in-half" },
+    { "anchor": { "x": 0.52, "y": 0.4 }, "direction": "down" },
+    { "anchor": { "x": 0.5, "y": 0.36 }, "direction": "in-half" },
+    { "anchor": { "x": 0.52, "y": 0.58 }, "direction": "down" }
+  ]
+}

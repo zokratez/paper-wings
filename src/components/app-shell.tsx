@@ -1,25 +1,25 @@
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Image,
   ImageBackground,
   ImageSourcePropType,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from "react-native";
 import { useVideoPlayer, VideoView } from "expo-video";
 
 import { FlightHud } from "@/components/flight-hud";
-import { ProofFlowDirector, ProofMode, ProofRunner } from "@/components/proof-runner";
 import { WetlandDevOverlay } from "@/components/wetland-dev-overlay";
 import { WetlandScene } from "@/components/wetland-scene";
 import { getProgressKey, useAppFlow } from "@/state/app-flow";
-import { PLANES, REGIONS } from "@/content/catalog";
+import { CHALLENGE_GOALS, ChallengeTier, PLANES, REGIONS } from "@/content/catalog";
 import { useFlightState } from "@/state/flight-state";
+import { useWetlandControls } from "@/state/wetland-controls";
 import { foldVideos } from "@/generated/fold-videos";
 
 const art = {
@@ -109,21 +109,11 @@ export function AppShell() {
   const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
   const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
   const resetFlight = useFlightState((state) => state.reset);
-  const [proofMode, setProofMode] = useState<ProofMode | null>(null);
+  const [devHarnessVisible, setDevHarnessVisible] = useState(false);
 
   useEffect(() => {
     hydrate();
   }, [hydrate]);
-
-  useEffect(() => {
-    Linking.getInitialURL().then((url) => {
-      setProofMode(parseProofMode(url));
-    });
-    const subscription = Linking.addEventListener("url", ({ url }) => {
-      setProofMode(parseProofMode(url));
-    });
-    return () => subscription.remove();
-  }, []);
 
   useEffect(() => {
     if (screen === "flight") {
@@ -139,27 +129,28 @@ export function AppShell() {
     );
   }
 
-  if (proofMode && proofMode !== "m3-m4") {
-    return <ProofRunner mode={proofMode} />;
+  if (devHarnessVisible) {
+    return (
+      <View style={styles.root}>
+        <WetlandScene cameraMode="tableau" regionId="wetland_dawn" />
+        <WetlandDevOverlay />
+      </View>
+    );
   }
 
   if (screen === "flight") {
+    const selectedRegion = REGIONS.find((region) => region.id === selectedRegionId) ?? REGIONS[0];
     return (
-      <View style={styles.root}>
+      <ImageBackground source={art[selectedRegion.concept]} resizeMode="cover" style={styles.root}>
         <WetlandScene planeId={selectedPlaneId} regionId={selectedRegionId} />
-        <FlightHud />
-        {__DEV__ && !proofMode ? <WetlandDevOverlay /> : null}
-        <ProofFlowDirector mode={proofMode} />
-      </View>
+        <FlightHud regionId={selectedRegionId} />
+      </ImageBackground>
     );
   }
 
   if (screen === "intro") {
     return (
-      <View style={styles.root}>
-        <IntroSequence />
-        <ProofFlowDirector mode={proofMode} />
-      </View>
+      <View style={styles.root}><IntroSequence /></View>
     );
   }
 
@@ -172,27 +163,11 @@ export function AppShell() {
       {screen === "regionSelect" ? <RegionSelect /> : null}
       {screen === "summary" ? <Summary /> : null}
       {screen === "progress" ? <Progress /> : null}
-      {screen === "settings" ? <Settings /> : null}
-      <ProofFlowDirector mode={proofMode} />
+      {screen === "settings" ? (
+        <Settings onUnlockHarness={() => setDevHarnessVisible(true)} />
+      ) : null}
     </ImageBackground>
   );
-}
-
-function parseProofMode(url: string | null): ProofMode | null {
-  if (!url) {
-    return null;
-  }
-  const match = url.match(/[?&]proof=([^&]+)/);
-  const value = match ? decodeURIComponent(match[1]) : null;
-  if (
-    value === "m1-flight" ||
-    value === "wetland-ab" ||
-    value === "m2-wetland" ||
-    value === "m3-m4"
-  ) {
-    return value;
-  }
-  return null;
 }
 
 function IntroSequence() {
@@ -235,7 +210,7 @@ function IntroSequence() {
           <PaperFold beat={beat} />
         </ImageBackground>
       ) : (
-        <>
+        <ImageBackground source={art.wetland} resizeMode="cover" style={styles.root}>
           <WetlandScene regionId="wetland_dawn" scriptedIntro />
           <View style={styles.introOverlay}>
             <Pressable onPress={skipIntro} style={styles.skip}>
@@ -250,7 +225,7 @@ function IntroSequence() {
               </View>
             ) : null}
           </View>
-        </>
+        </ImageBackground>
       )}
     </View>
   );
@@ -373,9 +348,11 @@ function RegionSelect() {
   const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
   const selectRegion = useAppFlow((state) => state.selectRegion);
   const go = useAppFlow((state) => state.go);
+  const selectedChallengeTier = useAppFlow((state) => state.selectedChallengeTier);
+  const selectChallengeTier = useAppFlow((state) => state.selectChallengeTier);
 
   return (
-    <ScreenFrame title="Choose a region" subtitle="Region 3 includes both candidates for Sam's pick.">
+    <ScreenFrame title="Choose a region" subtitle="Each painted world has a course to explore.">
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroller}>
         {REGIONS.map((region) => (
           <Pressable
@@ -389,6 +366,21 @@ function RegionSelect() {
           </Pressable>
         ))}
       </ScrollView>
+      <View style={styles.tierRow}>
+        {(["bronze", "silver", "gold"] as ChallengeTier[]).map((tier) => {
+          const goals = CHALLENGE_GOALS[tier];
+          return (
+            <Pressable
+              key={tier}
+              onPress={() => selectChallengeTier(tier)}
+              style={[styles.tierButton, selectedChallengeTier === tier ? styles.selectedTier : null]}
+            >
+              <Text style={styles.tierName}>{tier.toUpperCase()}</Text>
+              <Text style={styles.tierMeta}>{goals.rings} rings · {goals.thermalChain} thermals</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <ActionButton label="Launch" onPress={() => go("flight")} />
     </ScreenFrame>
   );
@@ -400,15 +392,25 @@ function Summary() {
   const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
   const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
   const progress = useAppFlow((state) => state.progress);
+  const selectedChallengeTier = useAppFlow((state) => state.selectedChallengeTier);
   const record = progress[getProgressKey(selectedPlaneId, selectedRegionId)];
+  const region = REGIONS.find((entry) => entry.id === selectedRegionId) ?? REGIONS[0];
+  const goals = CHALLENGE_GOALS[selectedChallengeTier];
 
   return (
     <ScreenFrame title="Flight summary" subtitle="The plane always comes home.">
       <View style={styles.summaryGrid}>
         <Metric label="Distance" value={`${Math.round(lastFlight?.distance ?? 0)} m`} />
         <Metric label="Time" value={`${(lastFlight?.time ?? 0).toFixed(1)} s`} />
-        <Metric label="Best" value={`${Math.round(record?.bestDistance ?? 0)} m`} />
+        <Metric label="Rings" value={`${lastFlight?.rings ?? 0}/${goals.rings}`} />
+        <Metric label="Thermals" value={`${lastFlight?.thermalChain ?? 0}/${goals.thermalChain}`} />
         <Metric label="Badge" value={(record?.badge ?? "none").toUpperCase()} />
+      </View>
+      <View style={styles.summaryNote}>
+        <Text style={styles.summaryNoteTitle}>
+          {lastFlight?.completedTier ? `${selectedChallengeTier.toUpperCase()} course complete` : "Your next flight can go farther"}
+        </Text>
+        <Text style={styles.summaryNoteText}>{region.craneFact}</Text>
       </View>
       <View style={styles.hubActions}>
         <ActionButton label="Fly again" onPress={() => go("regionSelect")} />
@@ -446,9 +448,24 @@ function Progress() {
   );
 }
 
-function Settings() {
+function Settings({ onUnlockHarness }: { onUnlockHarness: () => void }) {
   const go = useAppFlow((state) => state.go);
   const resetIntroForReplay = useAppFlow((state) => state.resetIntroForReplay);
+  const useDeviceClock = useWetlandControls((state) => state.useDeviceClock);
+  const setUseDeviceClock = useWetlandControls((state) => state.setUseDeviceClock);
+  const versionTaps = useRef({ count: 0, lastTap: 0 });
+
+  const tapVersion = () => {
+    const now = Date.now();
+    const count = now - versionTaps.current.lastTap < 700
+      ? versionTaps.current.count + 1
+      : 1;
+    versionTaps.current = { count, lastTap: now };
+    if (count === 3) {
+      versionTaps.current = { count: 0, lastTap: 0 };
+      onUnlockHarness();
+    }
+  };
 
   return (
     <ScreenFrame title="Settings" subtitle="Local-only. No accounts, ads, analytics, or permissions.">
@@ -456,6 +473,16 @@ function Settings() {
         <ActionButton label="Watch intro again" onPress={resetIntroForReplay} />
         <ActionButton label="Back to hub" onPress={() => go("hub")} secondary />
       </View>
+      <View style={styles.settingRow}>
+        <View>
+          <Text style={styles.settingTitle}>Use device time</Text>
+          <Text style={styles.settingCopy}>Match the sky to your local clock.</Text>
+        </View>
+        <Switch onValueChange={setUseDeviceClock} value={useDeviceClock} />
+      </View>
+      <Pressable accessibilityLabel="App version" onPress={tapVersion} style={styles.versionHitArea}>
+        <Text style={styles.versionText}>Version 0.0.1</Text>
+      </Pressable>
     </ScreenFrame>
   );
 }
@@ -539,26 +566,58 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(244, 239, 227, 0.32)",
   },
   screenFrame: {
-    gap: 18,
-    paddingHorizontal: 28,
-    paddingTop: 28,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
   screenTitle: {
     color: "#FFF2D5",
-    fontSize: 30,
+    fontSize: 24,
     fontWeight: "900",
   },
   screenSubtitle: {
     color: "#DCEBDF",
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: "700",
-    marginTop: 4,
+    marginTop: 2,
     maxWidth: 760,
   },
   hubActions: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 10,
+  },
+  settingRow: {
+    alignItems: "center",
+    alignSelf: "flex-start",
+    backgroundColor: "rgba(244, 239, 227, 0.9)",
+    borderRadius: 8,
+    flexDirection: "row",
+    gap: 20,
+    justifyContent: "space-between",
+    minWidth: 310,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  settingTitle: {
+    color: "#2B2B33",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  settingCopy: {
+    color: "#55616A",
+    fontSize: 11,
+    marginTop: 2,
+  },
+  versionHitArea: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+  },
+  versionText: {
+    color: "rgba(255, 242, 213, 0.58)",
+    fontSize: 11,
+    fontWeight: "700",
   },
   actionButton: {
     alignItems: "center",
@@ -567,8 +626,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     minWidth: 132,
-    paddingHorizontal: 18,
-    paddingVertical: 13,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
   },
   secondaryButton: {
     backgroundColor: "rgba(244, 239, 227, 0.88)",
@@ -585,12 +644,42 @@ const styles = StyleSheet.create({
   horizontalScroller: {
     flexGrow: 0,
   },
+  tierRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  tierButton: {
+    backgroundColor: "rgba(244, 239, 227, 0.88)",
+    borderColor: "rgba(43, 43, 51, 0.18)",
+    borderRadius: 8,
+    borderWidth: 1,
+    minWidth: 132,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  selectedTier: {
+    backgroundColor: "#F6BD55",
+    borderColor: "#FFF2D5",
+    borderWidth: 2,
+  },
+  tierName: {
+    color: "#2B2B33",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  tierMeta: {
+    color: "#55616A",
+    fontSize: 9,
+    fontWeight: "700",
+    marginTop: 2,
+  },
   planeCard: {
     backgroundColor: "rgba(244, 239, 227, 0.92)",
     borderColor: "rgba(43, 43, 51, 0.16)",
     borderRadius: 8,
     borderWidth: 1,
-    height: 210,
+    height: 165,
     marginRight: 12,
     padding: 14,
     width: 190,
@@ -600,7 +689,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(43, 43, 51, 0.16)",
     borderRadius: 8,
     borderWidth: 1,
-    height: 260,
+    height: 180,
     marginRight: 12,
     overflow: "hidden",
     width: 240,
@@ -610,15 +699,15 @@ const styles = StyleSheet.create({
     borderWidth: 3,
   },
   regionImage: {
-    height: 132,
+    height: 82,
     width: "100%",
   },
   cardTitle: {
     color: "#2B2B33",
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "900",
     marginHorizontal: 12,
-    marginTop: 10,
+    marginTop: 6,
   },
   cardMeta: {
     color: "#B03A2E",
@@ -630,21 +719,21 @@ const styles = StyleSheet.create({
   },
   cardBody: {
     color: "#3A4248",
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
-    lineHeight: 17,
+    lineHeight: 15,
     marginHorizontal: 12,
-    marginTop: 8,
+    marginTop: 4,
   },
   foldCard: {
     backgroundColor: "rgba(244, 239, 227, 0.94)",
     borderColor: "rgba(43, 43, 51, 0.14)",
     borderRadius: 8,
     borderWidth: 1,
-    height: 210,
+    height: 180,
     justifyContent: "space-between",
     marginRight: 12,
-    padding: 14,
+    padding: 10,
     width: 188,
   },
   foldStep: {
@@ -654,18 +743,18 @@ const styles = StyleSheet.create({
   },
   foldArt: {
     alignSelf: "center",
-    height: 82,
+    height: 95,
     width: 132,
   },
   foldMedia: {
     alignSelf: "center",
-    height: 82,
+    height: 95,
     position: "relative",
     width: 132,
   },
   foldPoster: {
     ...StyleSheet.absoluteFillObject,
-    height: 82,
+    height: 95,
     width: 132,
   },
   foldVideo: {
@@ -704,6 +793,24 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "900",
     marginTop: 2,
+  },
+  summaryNote: {
+    backgroundColor: "rgba(244, 239, 227, 0.92)",
+    borderRadius: 8,
+    maxWidth: 560,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  summaryNoteTitle: {
+    color: "#2B2B33",
+    fontSize: 14,
+    fontWeight: "900",
+  },
+  summaryNoteText: {
+    color: "#55616A",
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 3,
   },
   progressList: {
     maxHeight: 360,

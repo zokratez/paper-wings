@@ -3,7 +3,7 @@
     "name": "Paper Wings World",
     "slug": "paper-wings",
     "version": "0.0.1",
-    "orientation": "landscape",
+    "orientation": "default",
     "scheme": "paperwings",
     "userInterfaceStyle": "light",
     "ios": {

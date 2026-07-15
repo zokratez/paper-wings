@@ -5,16 +5,16 @@
     {
       "id": "night",
       "sunT": 0,
-      "skyTop": "#152447",
-      "skyHorizon": "#213B5A",
-      "fog": "#2D4965",
-      "cloud": "#5E6C87",
-      "water": "#15283D",
-      "streak": "#9FB9D5",
+      "skyTop": "#24345C",
+      "skyHorizon": "#405D78",
+      "fog": "#58738B",
+      "cloud": "#7787A3",
+      "water": "#294B63",
+      "streak": "#C9DDF2",
       "sun": "#D9E7FF",
       "glow": "#7CA7D8",
-      "mountains": ["#17243F", "#203652", "#35516B"],
-      "streakIntensity": 0.18
+      "mountains": ["#223252", "#344B68", "#60778E"],
+      "streakIntensity": 0.48
     },
     {
       "id": "dawn",
@@ -47,11 +47,11 @@
     {
       "id": "golden",
       "sunT": 0.72,
-      "skyTop": "#3EA19C",
-      "skyHorizon": "#F29654",
-      "fog": "#D7B589",
-      "cloud": "#F28B45",
-      "water": "#2F7E83",
+      "skyTop": "#4094B0",
+      "skyHorizon": "#F2A45F",
+      "fog": "#C8B693",
+      "cloud": "#E58A48",
+      "water": "#429AA5",
       "streak": "#F6BD55",
       "sun": "#FFE28A",
       "glow": "#F09044",
@@ -75,16 +75,16 @@
     {
       "id": "night_wrap",
       "sunT": 1,
-      "skyTop": "#152447",
-      "skyHorizon": "#213B5A",
-      "fog": "#2D4965",
-      "cloud": "#5E6C87",
-      "water": "#15283D",
-      "streak": "#9FB9D5",
+      "skyTop": "#24345C",
+      "skyHorizon": "#405D78",
+      "fog": "#58738B",
+      "cloud": "#7787A3",
+      "water": "#294B63",
+      "streak": "#C9DDF2",
       "sun": "#D9E7FF",
       "glow": "#7CA7D8",
-      "mountains": ["#17243F", "#203652", "#35516B"],
-      "streakIntensity": 0.18
+      "mountains": ["#223252", "#344B68", "#60778E"],
+      "streakIntensity": 0.48
     }
   ],
   "weather": {

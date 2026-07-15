@@ -25,12 +25,15 @@ import {
   Vector3,
 } from "three";
 
+import { PaintedCraneFlock, PaintedPanorama } from "@/components/painted-world";
 import dart from "../../content/planes/classic_dart.json";
-import { PLANES } from "@/content/catalog";
+import { CHALLENGE_GOALS, PLANES } from "@/content/catalog";
 import wetland from "../../content/regions/wetland_dawn.json";
 import { useFlightState } from "@/state/flight-state";
+import { useAppFlow } from "@/state/app-flow";
 import { useFrameStats } from "@/state/frame-stats";
 import {
+  GOLDEN_HOUR_SUN_T,
   ReflectionMode,
   useWetlandControls,
   WeatherState,
@@ -77,6 +80,20 @@ const THERMALS: Thermal[] = [
   { id: "center", x: 1.8, z: -27, radius: 2.2, height: 5.4 },
   { id: "east", x: 5.2, z: -41, radius: 2.8, height: 4.5 },
 ];
+const RING_ROUTE = [
+  { x: -1.55, y: 1.55, z: -8 },
+  { x: -1.45, y: 1.7, z: -11 },
+  { x: -1.2, y: 2.3, z: -14 },
+  { x: -0.75, y: 3.05, z: -17 },
+  { x: -0.1, y: 3.25, z: -20 },
+  { x: 1.35, y: 1.85, z: -23 },
+  { x: 1.8, y: 2.35, z: -26 },
+  { x: 0.9, y: 2.8, z: -29 },
+  { x: -0.35, y: 2.45, z: -32 },
+  { x: -1.4, y: 2.1, z: -35 },
+  { x: -0.6, y: 1.75, z: -38 },
+  { x: 0.7, y: 2.15, z: -40.5 },
+];
 
 const CAMERA_POSITION: [number, number, number] = [0, 2.35, 8.6];
 const CAMERA_LOOK_AT = new Vector3(0, 0.46, -13);
@@ -95,8 +112,9 @@ export function WetlandScene({
   const mode = useWetlandControls((state) => state.mode);
   const weather = useWetlandControls((state) => state.weather);
   const sunOverride = useWetlandControls((state) => state.sunOverride);
+  const useDeviceClock = useWetlandControls((state) => state.useDeviceClock);
   const clockSunT = useClockSunT();
-  const sunT = sunOverride ?? clockSunT;
+  const sunT = useDeviceClock ? clockSunT : (sunOverride ?? GOLDEN_HOUR_SUN_T);
   const concept = getRegionConcept(regionId);
   const palette = useMemo(
     () => applyRegionPalette(resolvePalette(sunT, weather), concept),
@@ -113,7 +131,49 @@ export function WetlandScene({
       <SceneEnvironment palette={palette} sunT={sunT} />
       <CameraDrift continueAfterLaunch={cameraMode === "tableau"} scriptedIntro={scriptedIntro} />
       <SkyDome palette={palette} />
+      <PaintedPanorama region={concept} sunT={sunT} tint={palette.skyHorizon} />
       <SunGlow palette={palette} sunT={sunT} />
+      <RepeatingWorld
+        concept={concept}
+        mode={mode}
+        palette={palette}
+        scriptedIntro={scriptedIntro}
+        sunT={sunT}
+        weather={weather}
+      />
+      <PaintedCraneFlock />
+      <RingPetalBurst palette={palette} />
+      <FlightPlane
+        chaseCamera={cameraMode === "chase"}
+        palette={palette}
+        planeId={planeId}
+        sunT={sunT}
+      />
+    </Canvas>
+  );
+}
+
+function RepeatingWorld({
+  concept,
+  mode,
+  palette,
+  scriptedIntro,
+  sunT,
+  weather,
+}: {
+  concept: RegionConcept;
+  mode: ReflectionMode;
+  palette: WetlandPalette;
+  scriptedIntro: boolean;
+  sunT: number;
+  weather: WeatherState;
+}) {
+  const distance = useFlightState((state) => state.distance);
+  const chunkIndex = Math.floor(distance / 42);
+  const worldOffset = -chunkIndex * 42;
+
+  return (
+    <group position={[0, 0, worldOffset]}>
       <WetlandLayers
         concept={concept}
         mode={mode}
@@ -123,13 +183,9 @@ export function WetlandScene({
         weather={weather}
       />
       <Thermals palette={palette} />
-      <FlightPlane
-        chaseCamera={cameraMode === "chase"}
-        palette={palette}
-        planeId={planeId}
-        sunT={sunT}
-      />
-    </Canvas>
+      <RouteRings chunkIndex={chunkIndex} palette={palette} />
+      <GustRibbons palette={palette} />
+    </group>
   );
 }
 
@@ -178,17 +234,13 @@ function WetlandLayers({
 }) {
   return (
     <group>
-      <MountainStack palette={palette} />
       <MistBands palette={palette} weather={weather} />
-      <Clouds palette={palette} weather={weather} />
-      <RegionLandmarks concept={concept} palette={palette} weather={weather} />
       <ReflectionModeLayer mode={mode} palette={palette} sunT={sunT} weather={weather} />
       <WaterPlane mode={mode} palette={palette} sunT={sunT} weather={weather} />
       <LightStreaks mode={mode} palette={palette} sunT={sunT} weather={weather} />
       <RainRings palette={palette} weather={weather} />
       <Reeds palette={palette} weather={weather} />
       <Crane palette={palette} />
-      <CraneCompanions palette={palette} scriptedIntro={scriptedIntro} />
       <AirMotes palette={palette} sunT={sunT} weather={weather} />
     </group>
   );
@@ -257,17 +309,23 @@ function SunGlow({
 }) {
   const sun = getSunPosition(sunT);
   const glowScale = 1 + palette.streakIntensity * 0.7;
+  const groupRef = useRef<Group>(null);
+  const { camera } = useThree();
+
+  useFrame(() => {
+    groupRef.current?.position.set(camera.position.x + sun.x, sun.y, camera.position.z - 54);
+  });
 
   return (
-    <group position={[sun.x, sun.y, -54]}>
-      {[8.2, 5.4, 3.1].map((size, index) => (
+    <group ref={groupRef} position={[sun.x, sun.y, -54]}>
+      {[8.2, 4.2].map((size, index) => (
         <mesh key={size} scale={[size * glowScale, size * glowScale, 1]}>
           <circleGeometry args={[1, 48]} />
           <meshBasicMaterial
             blending={AdditiveBlending}
             color={index === 0 ? palette.glow : palette.sun}
             depthWrite={false}
-            opacity={[0.08, 0.11, 0.16][index]}
+            opacity={[0.08, 0.14][index]}
             transparent
           />
         </mesh>
@@ -580,6 +638,8 @@ function WaterPlane({
   sunT: number;
   weather: WeatherState;
 }) {
+  const meshRef = useRef<Mesh>(null);
+  const { camera } = useThree();
   const material = useMemo(
     () =>
       new ShaderMaterial({
@@ -640,11 +700,12 @@ function WaterPlane({
 
   useFrame(({ clock }) => {
     material.uniforms.uTime.value = clock.getElapsedTime();
+    meshRef.current?.position.set(camera.position.x, -0.02, camera.position.z - 28);
   });
 
   return (
-    <mesh position={[0, -0.02, -24]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[92, 64, 1, 1]} />
+    <mesh ref={meshRef} position={[0, -0.02, -24]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[320, 320, 1, 1]} />
       <primitive attach="material" object={material} />
     </mesh>
   );
@@ -835,10 +896,6 @@ function Crane({ palette }: { palette: WetlandPalette }) {
           <meshBasicMaterial color="#1A1B23" side={DoubleSide} />
         </mesh>
       ))}
-      <mesh position={[-0.18, -0.02, -0.01]} scale={[0.48, 0.2, 1]}>
-        <circleGeometry args={[1, 32]} />
-        <meshBasicMaterial color={mixHex(palette.fog, "#FFFFFF", 0.35)} opacity={0.35} transparent />
-      </mesh>
     </group>
   );
 }
@@ -971,12 +1028,12 @@ function Thermals({ palette }: { palette: WetlandPalette }) {
   const motes = useMemo(() => {
     const positions: number[] = [];
     THERMALS.forEach((thermal, thermalIndex) => {
-      for (let index = 0; index < 8; index += 1) {
-        const angle = (index / 8) * Math.PI * 2 + thermalIndex;
+      for (let index = 0; index < 18; index += 1) {
+        const angle = (index / 9) * Math.PI * 2 + thermalIndex;
         positions.push(
-          thermal.x + Math.cos(angle) * thermal.radius * 0.62,
-          0.22 + (index % 4) * 0.55,
-          thermal.z + Math.sin(angle) * thermal.radius * 0.62,
+          thermal.x + Math.cos(angle) * thermal.radius * (0.3 + (index % 3) * 0.16),
+          0.22 + (index / 18) * thermal.height,
+          thermal.z + Math.sin(angle) * thermal.radius * (0.3 + (index % 3) * 0.16),
         );
       }
     });
@@ -1006,13 +1063,29 @@ function Thermals({ palette }: { palette: WetlandPalette }) {
 
   return (
     <>
+      {THERMALS.map((thermal, index) => (
+        <mesh
+          key={thermal.id}
+          position={[thermal.x, thermal.height * 0.5, thermal.z]}
+        >
+          <cylinderGeometry args={[thermal.radius * 0.72, thermal.radius, thermal.height, 28, 1, true]} />
+          <meshBasicMaterial
+            blending={AdditiveBlending}
+            color={index % 2 === 0 ? palette.streak : palette.glow}
+            depthWrite={false}
+            opacity={0.13}
+            side={DoubleSide}
+            transparent
+          />
+        </mesh>
+      ))}
       <instancedMesh ref={ringRef} args={[undefined, undefined, THERMALS.length]}>
         <ringGeometry args={[0.82, 0.88, 32]} />
         <meshBasicMaterial
           blending={AdditiveBlending}
           color={palette.glow}
           depthWrite={false}
-          opacity={0.24}
+          opacity={0.72}
           transparent
         />
       </instancedMesh>
@@ -1021,12 +1094,133 @@ function Thermals({ palette }: { palette: WetlandPalette }) {
           blending={AdditiveBlending}
           color={palette.glow}
           depthWrite={false}
-          opacity={0.38}
-          size={0.08}
+          opacity={0.86}
+          size={0.13}
           transparent
         />
       </points>
     </>
+  );
+}
+
+function RouteRings({
+  chunkIndex,
+  palette,
+}: {
+  chunkIndex: number;
+  palette: WetlandPalette;
+}) {
+  const groupRef = useRef<Group>(null);
+  const collected = useFlightState((state) => state.collectedRingKeys);
+  const challengeTier = useAppFlow((state) => state.selectedChallengeTier);
+  const routeLength = CHALLENGE_GOALS[challengeTier].rings;
+  const ringRadius = challengeTier === "bronze" ? 0.9 : challengeTier === "silver" ? 0.74 : 0.62;
+
+  useFrame(({ clock }) => {
+    groupRef.current?.children.forEach((child, index) => {
+      const pulse = 1 + Math.sin(clock.elapsedTime * 2.2 + index * 0.7) * 0.07;
+      child.scale.setScalar(pulse);
+      child.rotation.z = Math.sin(clock.elapsedTime * 0.65 + index) * 0.08;
+    });
+  });
+
+  return (
+    <group ref={groupRef}>
+      {RING_ROUTE.slice(0, routeLength).map((ring, index) => {
+        const key = `${chunkIndex}:${index}`;
+        if (collected.includes(key)) {
+          return null;
+        }
+        return (
+          <group key={key} position={[ring.x, ring.y, ring.z]}>
+            <mesh>
+              <torusGeometry args={[ringRadius, 0.1, 12, 40]} />
+              <meshBasicMaterial
+                blending={AdditiveBlending}
+                color={palette.streak}
+                depthWrite={false}
+                transparent
+              />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+function GustRibbons({ palette }: { palette: WetlandPalette }) {
+  const groupRef = useRef<Group>(null);
+
+  useFrame(({ clock }) => {
+    if (!groupRef.current) {
+      return;
+    }
+    groupRef.current.children.forEach((child, index) => {
+      child.position.x = -7 + ((clock.elapsedTime * (1.2 + index * 0.16) + index * 5.4) % 14);
+      child.position.y = 1.2 + index * 0.72 + Math.sin(clock.elapsedTime + index) * 0.2;
+      child.rotation.z = Math.sin(clock.elapsedTime * 0.7 + index) * 0.12;
+    });
+  });
+
+  return (
+    <group ref={groupRef} position={[0, 0, -19]}>
+      {[0, 1, 2, 3].map((index) => (
+        <mesh key={index} scale={[2.2 + index * 0.25, 0.055, 1]}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial
+            blending={AdditiveBlending}
+            color={index % 2 ? palette.glow : palette.fog}
+            depthWrite={false}
+            opacity={0.25}
+            side={DoubleSide}
+            transparent
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function RingPetalBurst({ palette }: { palette: WetlandPalette }) {
+  const groupRef = useRef<Group>(null);
+  const burst = useFlightState((state) => state.ringBurst);
+  const animation = useRef({ token: -1, age: 2 });
+
+  useFrame((_, delta) => {
+    if (!groupRef.current || !burst) {
+      return;
+    }
+    if (animation.current.token !== burst.token) {
+      animation.current = { token: burst.token, age: 0 };
+      groupRef.current.position.set(...burst.position);
+      groupRef.current.visible = true;
+    }
+    animation.current.age += delta;
+    const age = animation.current.age;
+    groupRef.current.children.forEach((child, index) => {
+      const angle = (index / 12) * Math.PI * 2;
+      child.position.set(Math.cos(angle) * age * 1.8, Math.sin(angle * 2) * age * 0.8, Math.sin(angle) * age * 0.7);
+      child.rotation.z += delta * (index % 2 ? 2.5 : -2.1);
+    });
+    groupRef.current.visible = age < 1.25;
+  });
+
+  return (
+    <group ref={groupRef} visible={false}>
+      {Array.from({ length: 12 }).map((_, index) => (
+        <mesh key={index} scale={[0.12, 0.045, 1]}>
+          <circleGeometry args={[1, 10]} />
+          <meshBasicMaterial
+            blending={AdditiveBlending}
+            color={index % 3 === 0 ? palette.streak : palette.glow}
+            depthWrite={false}
+            side={DoubleSide}
+            transparent
+          />
+        </mesh>
+      ))}
+    </group>
   );
 }
 
@@ -1045,6 +1239,8 @@ function FlightPlane({
   const { camera } = useThree();
   const launchToken = useFlightState((state) => state.launchToken);
   const setTelemetry = useFlightState((state) => state.setTelemetry);
+  const collectRing = useFlightState((state) => state.collectRing);
+  const land = useFlightState((state) => state.land);
   const tuning = useMemo(() => getPlaneTuning(planeId), [planeId]);
   const geometries = useMemo(
     () => [
@@ -1070,12 +1266,12 @@ function FlightPlane({
     const state = motion.current;
     state.accumulator = 0;
     state.position.copy(INITIAL_POSITION);
-    state.velocity.set(0, 0, 0);
+    state.velocity.set(0, 0.7, -tuning.baseSpeed);
     state.rotation.setFromEuler(new Euler(-0.08, 0, 0));
     state.elapsed = 0;
     state.distance = 0;
     state.lastTelemetry = 0;
-  }, [launchToken]);
+  }, [launchToken, tuning.baseSpeed]);
 
   useFrame((_, delta) => {
     if (!groupRef.current) {
@@ -1086,7 +1282,7 @@ function FlightPlane({
     const frame = motion.current;
     const clampedDelta = Math.min(delta, 0.1);
 
-    if (state.launched) {
+    if (state.launched && !state.paused) {
       frame.accumulator += clampedDelta;
       while (frame.accumulator >= FIXED_STEP) {
         stepFlight(frame, state.input, frame.elapsed, tuning);
@@ -1094,13 +1290,27 @@ function FlightPlane({
         frame.elapsed += FIXED_STEP;
       }
       frame.distance = Math.max(0, INITIAL_POSITION.z - frame.position.z);
+      const ring = getRingHit(frame.position, frame.distance);
+      if (ring) {
+        collectRing(ring.key, [ring.x, ring.y, ring.worldZ]);
+      }
+      const thermal = getThermalAt(frame.position);
       if (frame.elapsed - frame.lastTelemetry >= 0.1) {
         setTelemetry({
           distance: frame.distance,
           flightTime: frame.elapsed,
-          thermal: getThermalAt(frame.position)?.id ?? null,
+          thermal: thermal?.key ?? null,
         });
         frame.lastTelemetry = frame.elapsed;
+      }
+      if (frame.elapsed > 38 && frame.position.y <= 0.22) {
+        frame.position.y = 0.18;
+        setTelemetry({
+          distance: frame.distance,
+          flightTime: frame.elapsed,
+          thermal: null,
+        });
+        land();
       }
     }
 
@@ -1173,18 +1383,25 @@ function stepFlight(
   const windBase = wetland.flight.windBase;
   const windVariation = wetland.flight.windVariation;
   const wind = new Vector3(
-    windBase[0] + Math.sin(elapsed * 0.7) * windVariation[0],
+    windBase[0] + Math.sin(elapsed * 0.7) * windVariation[0] + Math.sin(elapsed * 1.9) * 0.42,
     windBase[1] + Math.sin(elapsed * 0.37) * windVariation[1],
     windBase[2] + Math.cos(elapsed * 0.53) * windVariation[2],
   ).multiplyScalar(tuning.windSensitivity);
   acceleration.add(wind);
 
+  const landing = elapsed > 34;
   const thermal = getThermalAt(frame.position);
-  if (thermal) {
-    const distance = Math.hypot(frame.position.x - thermal.x, frame.position.z - thermal.z);
+  if (thermal && !landing) {
+    const distance = Math.hypot(frame.position.x - thermal.x, frame.position.z - thermal.worldZ);
     const axisStrength = 1 - Math.min(distance / thermal.radius, 1);
     const heightStrength = 1 - Math.min(Math.max(frame.position.y / thermal.height, 0), 1);
-    acceleration.y += axisStrength * heightStrength * tuning.windSensitivity * tuning.thermalMultiplier * 2.8;
+    acceleration.y += axisStrength * heightStrength * tuning.windSensitivity * tuning.thermalMultiplier * 5.2;
+  }
+
+  acceleration.x += input.roll * Math.max(speed, tuning.baseSpeed) * 0.3;
+  if (landing) {
+    acceleration.y -= 4.2;
+    frame.velocity.y = Math.min(frame.velocity.y, -0.34);
   }
 
   frame.velocity.add(acceleration.multiplyScalar(FIXED_STEP));
@@ -1193,13 +1410,13 @@ function stepFlight(
     frame.velocity.add(forward.multiplyScalar((minSpeed - frame.velocity.length()) * 0.32));
   }
 
-  if (frame.position.y < RECOVERY_HEIGHT && frame.velocity.y < 0) {
+  if (!landing && frame.position.y < RECOVERY_HEIGHT && frame.velocity.y < 0) {
     frame.velocity.y += (RECOVERY_HEIGHT - frame.position.y) * 8 * FIXED_STEP;
     frame.velocity.y *= 0.82;
   }
 
   frame.position.add(frame.velocity.clone().multiplyScalar(FIXED_STEP));
-  if (frame.position.y < RECOVERY_HEIGHT) {
+  if (!landing && frame.position.y < RECOVERY_HEIGHT) {
     frame.position.y = RECOVERY_HEIGHT;
   }
 
@@ -1214,10 +1431,39 @@ function getPlaneTuning(planeId: string): DartTuning {
 }
 
 function getThermalAt(position: Vector3) {
-  return THERMALS.find((thermal) => {
-    const horizontalDistance = Math.hypot(position.x - thermal.x, position.z - thermal.z);
-    return horizontalDistance <= thermal.radius && position.y <= thermal.height;
+  const distance = Math.max(0, INITIAL_POSITION.z - position.z);
+  const worldOffset = -Math.floor(distance / 42) * 42;
+  const thermal = THERMALS.find((entry) => {
+    const horizontalDistance = Math.hypot(
+      position.x - entry.x,
+      position.z - worldOffset - entry.z,
+    );
+    return horizontalDistance <= entry.radius && position.y <= entry.height;
   });
+  return thermal
+    ? { ...thermal, key: `${Math.floor(distance / 42)}:${thermal.id}`, worldZ: worldOffset + thermal.z }
+    : null;
+}
+
+function getRingHit(position: Vector3, distance: number) {
+  const chunkIndex = Math.floor(distance / 42);
+  const worldOffset = -chunkIndex * 42;
+  const collected = useFlightState.getState().collectedRingKeys;
+  const challengeTier = useAppFlow.getState().selectedChallengeTier;
+  const goals = CHALLENGE_GOALS[challengeTier];
+  const hitRadius = challengeTier === "bronze" ? 1.5 : challengeTier === "silver" ? 1.0 : 0.78;
+  for (let index = 0; index < goals.rings; index += 1) {
+    const ring = RING_ROUTE[index];
+    const key = `${chunkIndex}:${index}`;
+    if (collected.includes(key)) {
+      continue;
+    }
+    const worldZ = worldOffset + ring.z;
+    if (Math.hypot(position.x - ring.x, position.y - ring.y, position.z - worldZ) <= hitRadius) {
+      return { ...ring, key, worldZ };
+    }
+  }
+  return null;
 }
 
 function makePaperGrain() {
@@ -1234,15 +1480,17 @@ function makePaperGrain() {
 
 function useFrameFps() {
   const setFps = useFrameStats((state) => state.setFps);
+  const setDrawCalls = useFrameStats((state) => state.setDrawCalls);
   const statsRef = useRef({ frames: 0, lastSample: 0 });
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, gl }) => {
     const stats = statsRef.current;
     const now = clock.getElapsedTime();
     stats.frames += 1;
 
     if (now - stats.lastSample >= 0.5) {
       setFps(Math.round(stats.frames / (now - stats.lastSample)));
+      setDrawCalls(gl.info.render.calls);
       stats.frames = 0;
       stats.lastSample = now;
     }
@@ -1372,6 +1620,12 @@ function applyRegionPalette(palette: WetlandPalette, concept: RegionConcept): We
 }
 
 function getSunPosition(sunT: number) {
+  if (sunT < 0.18 || sunT > 0.92) {
+    return {
+      x: sunT < 0.18 ? 7 : -7,
+      y: 7.2,
+    };
+  }
   const arc = Math.sin(Math.PI * sunT);
   return {
     x: (sunT - 0.5) * 26,

@@ -61,7 +61,7 @@ export function ProofFlowDirector({ mode }: { mode: ProofMode | null }) {
       setTimeout(() => launch(), 22000),
       setTimeout(() => setInput({ roll: -0.95, pitch: 0.42 }), 23500),
       setTimeout(() => setInput({ roll: 0.9, pitch: -0.22 }), 25500),
-      setTimeout(() => recordFlight({ distance: 92, time: 18.4 }), 28500),
+      setTimeout(() => recordFlight({ distance: 92, rings: 6, thermalChain: 2, time: 18.4 }), 28500),
       setTimeout(() => go("progress"), 31000),
       setTimeout(() => go("regionSelect"), 34200),
       setTimeout(() => selectRegion("patchwork_valley"), 35000),
@@ -126,7 +126,7 @@ function M1FlightProof() {
   return (
     <View style={styles.root}>
       <WetlandScene planeId="classic_dart" regionId="wetland_dawn" />
-      <FlightHud />
+      <FlightHud regionId="wetland_dawn" />
     </View>
   );
 }

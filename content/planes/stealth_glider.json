@@ -1,0 +1,15 @@
+{
+  "id": "stealth_glider",
+  "baseSpeed": 5.9,
+  "glideEfficiency": 1.15,
+  "stability": 0.9,
+  "windSensitivity": 0.62,
+  "thermalMultiplier": 1.72,
+  "foldArrows": [
+    { "anchor": { "x": 0.5, "y": 0.55 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.3 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.42 }, "direction": "down" },
+    { "anchor": { "x": 0.5, "y": 0.38 }, "direction": "in-half" },
+    { "anchor": { "x": 0.52, "y": 0.58 }, "direction": "down" }
+  ]
+}

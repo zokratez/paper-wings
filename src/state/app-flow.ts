@@ -1,7 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 
-import { badgeFor, PLANES, ProgressRecord, REGIONS } from "@/content/catalog";
+import {
+  badgeForTiers,
+  CHALLENGE_GOALS,
+  ChallengeTier,
+  PLANES,
+  ProgressRecord,
+  REGIONS,
+} from "@/content/catalog";
 
 type Screen =
   | "intro"
@@ -22,7 +29,14 @@ type AppFlowState = {
   screen: Screen;
   selectedPlaneId: string;
   selectedRegionId: string;
-  lastFlight: { distance: number; time: number } | null;
+  selectedChallengeTier: ChallengeTier;
+  lastFlight: {
+    distance: number;
+    time: number;
+    rings: number;
+    thermalChain: number;
+    completedTier: boolean;
+  } | null;
   progress: ProgressMap;
   hydrate: () => Promise<void>;
   showIntro: () => void;
@@ -31,11 +45,17 @@ type AppFlowState = {
   go: (screen: Screen) => void;
   selectPlane: (planeId: string) => void;
   selectRegion: (regionId: string) => void;
-  recordFlight: (result: { distance: number; time: number }) => Promise<void>;
+  selectChallengeTier: (tier: ChallengeTier) => void;
+  recordFlight: (result: {
+    distance: number;
+    time: number;
+    rings: number;
+    thermalChain: number;
+  }) => Promise<void>;
   resetIntroForReplay: () => void;
 };
 
-const HAS_SEEN_INTRO_KEY = "paper-wings:hasSeenIntro";
+const HAS_SEEN_INTRO_KEY = "paper-wings:customer-flow-v2:hasSeenIntro";
 const PROGRESS_KEY = "paper-wings:progress";
 
 function progressKey(planeId: string, regionId: string) {
@@ -49,6 +69,9 @@ function makeInitialProgress(): ProgressMap {
       entries[progressKey(plane.id, region.id)] = {
         bestDistance: 0,
         bestTime: 0,
+        bestRings: 0,
+        bestThermalChain: 0,
+        completedTiers: [],
         badge: "none",
       };
     });
@@ -62,6 +85,7 @@ export const useAppFlow = create<AppFlowState>((set, get) => ({
   screen: "intro",
   selectedPlaneId: PLANES[0].id,
   selectedRegionId: REGIONS[0].id,
+  selectedChallengeTier: "bronze",
   lastFlight: null,
   progress: makeInitialProgress(),
   hydrate: async () => {
@@ -81,7 +105,7 @@ export const useAppFlow = create<AppFlowState>((set, get) => ({
   showIntro: () => set({ screen: "intro" }),
   finishIntro: async () => {
     await AsyncStorage.setItem(HAS_SEEN_INTRO_KEY, "true");
-    set({ hasSeenIntro: true, screen: "planeSelect" });
+    set({ hasSeenIntro: true, screen: "hub" });
   },
   skipIntro: async () => {
     await AsyncStorage.setItem(HAS_SEEN_INTRO_KEY, "true");
@@ -90,21 +114,42 @@ export const useAppFlow = create<AppFlowState>((set, get) => ({
   go: (screen) => set({ screen }),
   selectPlane: (selectedPlaneId) => set({ selectedPlaneId }),
   selectRegion: (selectedRegionId) => set({ selectedRegionId }),
-  recordFlight: async ({ distance, time }) => {
+  selectChallengeTier: (selectedChallengeTier) => set({ selectedChallengeTier }),
+  recordFlight: async ({ distance, time, rings, thermalChain }) => {
     const key = progressKey(get().selectedPlaneId, get().selectedRegionId);
+    const tier = get().selectedChallengeTier;
+    const goals = CHALLENGE_GOALS[tier];
+    const completedTier =
+      distance >= goals.distance &&
+      rings >= goals.rings &&
+      thermalChain >= goals.thermalChain &&
+      time <= goals.targetTime;
     const previous = get().progress[key] ?? {
       bestDistance: 0,
       bestTime: 0,
+      bestRings: 0,
+      bestThermalChain: 0,
+      completedTiers: [],
       badge: "none" as const,
     };
+    const completedTiers = completedTier
+      ? Array.from(new Set([...(previous.completedTiers ?? []), tier]))
+      : (previous.completedTiers ?? []);
     const next: ProgressRecord = {
       bestDistance: Math.max(previous.bestDistance, distance),
       bestTime: Math.max(previous.bestTime, time),
-      badge: badgeFor(Math.max(previous.bestDistance, distance)),
+      bestRings: Math.max(previous.bestRings ?? 0, rings),
+      bestThermalChain: Math.max(previous.bestThermalChain ?? 0, thermalChain),
+      completedTiers,
+      badge: badgeForTiers(completedTiers),
     };
     const progress = { ...get().progress, [key]: next };
     await AsyncStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-    set({ lastFlight: { distance, time }, progress, screen: "summary" });
+    set({
+      lastFlight: { distance, time, rings, thermalChain, completedTier },
+      progress,
+      screen: "summary",
+    });
   },
   resetIntroForReplay: () => set({ screen: "intro" }),
 }));
