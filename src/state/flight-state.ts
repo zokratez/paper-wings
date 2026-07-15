@@ -19,6 +19,12 @@ type FlightState = {
   ringCount: number;
   collectedRingKeys: string[];
   ringBurst: { key: string; position: [number, number, number]; token: number } | null;
+  position: [number, number, number];
+  worldPosition: [number, number, number];
+  nextRingDistance: number | null;
+  nextRingAngle: number;
+  nextRingOffscreen: boolean;
+  nearbyLandmark: { name: string; fact: string } | null;
   launch: () => void;
   reset: () => void;
   land: () => void;
@@ -26,6 +32,10 @@ type FlightState = {
   togglePause: () => void;
   setInput: (input: FlightInput) => void;
   setTelemetry: (telemetry: Pick<FlightState, "distance" | "flightTime" | "thermal">) => void;
+  setGuidance: (guidance: Pick<FlightState, "nextRingDistance" | "nextRingAngle" | "nextRingOffscreen">) => void;
+  setPosition: (position: [number, number, number]) => void;
+  setWorldPosition: (position: [number, number, number]) => void;
+  setNearbyLandmark: (landmark: { name: string; fact: string } | null) => void;
 };
 
 export const useFlightState = create<FlightState>((set) => ({
@@ -42,6 +52,12 @@ export const useFlightState = create<FlightState>((set) => ({
   ringCount: 0,
   collectedRingKeys: [],
   ringBurst: null,
+  position: [-1.7, 1.65, -3.8],
+  worldPosition: [-1.7, 1.65, -3.8],
+  nextRingDistance: null,
+  nextRingAngle: 0,
+  nextRingOffscreen: false,
+  nearbyLandmark: null,
   launch: () =>
     set((state) => ({
       launched: true,
@@ -57,6 +73,12 @@ export const useFlightState = create<FlightState>((set) => ({
       ringCount: 0,
       collectedRingKeys: [],
       ringBurst: null,
+      position: [-1.7, 1.65, -3.8],
+      worldPosition: [-1.7, 1.65, -3.8],
+      nextRingDistance: null,
+      nextRingAngle: 0,
+      nextRingOffscreen: false,
+      nearbyLandmark: null,
     })),
   reset: () =>
     set({
@@ -72,6 +94,12 @@ export const useFlightState = create<FlightState>((set) => ({
       ringCount: 0,
       collectedRingKeys: [],
       ringBurst: null,
+      position: [-1.7, 1.65, -3.8],
+      worldPosition: [-1.7, 1.65, -3.8],
+      nextRingDistance: null,
+      nextRingAngle: 0,
+      nextRingOffscreen: false,
+      nearbyLandmark: null,
     }),
   land: () => set({ landed: true, launched: false, paused: false, input: { roll: 0, pitch: 0 } }),
   collectRing: (key, position) =>
@@ -86,6 +114,10 @@ export const useFlightState = create<FlightState>((set) => ({
       };
     }),
   setInput: (input) => set({ input }),
+  setGuidance: (guidance) => set(guidance),
+  setPosition: (position) => set({ position }),
+  setWorldPosition: (worldPosition) => set({ worldPosition }),
+  setNearbyLandmark: (nearbyLandmark) => set({ nearbyLandmark }),
   togglePause: () => set((state) => ({ paused: !state.paused })),
   setTelemetry: (telemetry) =>
     set((state) => {

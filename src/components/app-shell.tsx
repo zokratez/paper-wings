@@ -1,17 +1,18 @@
+import { Asset } from "expo-asset";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   ImageBackground,
-  ImageSourcePropType,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
-import { useVideoPlayer, VideoView } from "expo-video";
 
 import { FlightHud } from "@/components/flight-hud";
 import { WetlandDevOverlay } from "@/components/wetland-dev-overlay";
@@ -20,7 +21,6 @@ import { getProgressKey, useAppFlow } from "@/state/app-flow";
 import { CHALLENGE_GOALS, ChallengeTier, PLANES, REGIONS } from "@/content/catalog";
 import { useFlightState } from "@/state/flight-state";
 import { useWetlandControls } from "@/state/wetland-controls";
-import { foldVideos } from "@/generated/fold-videos";
 
 const art = {
   wetland: require("../../art/concepts/wetland-dawn.png"),
@@ -91,16 +91,7 @@ const foldArt: Record<string, number[]> = {
   ],
 };
 
-const foldAssetPrefixes: Record<string, string> = {
-  classic_dart: "dart",
-  ring: "ring",
-  loop_plane: "loop",
-  nakamura_lock: "nakamura",
-  stealth_glider: "stealth",
-  light_spinner: "spinner",
-  canard: "canard",
-  bird: "bird",
-};
+const PRELOAD_ASSETS = [...Object.values(art), ...Object.values(foldArt).flat()];
 
 export function AppShell() {
   const hydrate = useAppFlow((state) => state.hydrate);
@@ -110,9 +101,11 @@ export function AppShell() {
   const selectedRegionId = useAppFlow((state) => state.selectedRegionId);
   const resetFlight = useFlightState((state) => state.reset);
   const [devHarnessVisible, setDevHarnessVisible] = useState(false);
+  const [assetsReady, setAssetsReady] = useState(false);
+  const { height: viewportHeight, width: viewportWidth } = useWindowDimensions();
 
   useEffect(() => {
-    hydrate();
+    void Promise.all([hydrate(), Asset.loadAsync(PRELOAD_ASSETS)]).then(() => setAssetsReady(true));
   }, [hydrate]);
 
   useEffect(() => {
@@ -121,11 +114,11 @@ export function AppShell() {
     }
   }, [resetFlight, screen]);
 
-  if (!hydrated) {
+  if (!hydrated || !assetsReady) {
     return (
-      <View style={styles.loading}>
-        <Text style={styles.loadingText}>Paper Wings World</Text>
-      </View>
+      <ImageBackground source={art.beat1} resizeMode="cover" style={styles.loading}>
+        <Image resizeMode="contain" source={art.logo} style={styles.loadingLogo} />
+      </ImageBackground>
     );
   }
 
@@ -141,7 +134,16 @@ export function AppShell() {
   if (screen === "flight") {
     const selectedRegion = REGIONS.find((region) => region.id === selectedRegionId) ?? REGIONS[0];
     return (
-      <ImageBackground source={art[selectedRegion.concept]} resizeMode="cover" style={styles.root}>
+      <ImageBackground
+        imageStyle={
+          viewportWidth > viewportHeight
+            ? { transform: [{ scale: 1.65 }, { translateX: -viewportWidth * 0.28 }] }
+            : undefined
+        }
+        source={art[selectedRegion.concept]}
+        resizeMode="cover"
+        style={styles.root}
+      >
         <WetlandScene planeId={selectedPlaneId} regionId={selectedRegionId} />
         <FlightHud regionId={selectedRegionId} />
       </ImageBackground>
@@ -154,12 +156,15 @@ export function AppShell() {
     );
   }
 
+  if (screen === "foldCards") {
+    return <FoldCards />;
+  }
+
   return (
     <ImageBackground source={art.wetland} resizeMode="cover" style={styles.root}>
       <View style={styles.scrim} />
       {screen === "hub" ? <Hub /> : null}
       {screen === "planeSelect" ? <PlaneSelect /> : null}
-      {screen === "foldCards" ? <FoldCards /> : null}
       {screen === "regionSelect" ? <RegionSelect /> : null}
       {screen === "summary" ? <Summary /> : null}
       {screen === "progress" ? <Progress /> : null}
@@ -174,6 +179,8 @@ function IntroSequence() {
   const finishIntro = useAppFlow((state) => state.finishIntro);
   const skipIntro = useAppFlow((state) => state.skipIntro);
   const [beat, setBeat] = useState(0);
+  const { height, width } = useWindowDimensions();
+  const portrait = height > width;
 
   useEffect(() => {
     const timers = [
@@ -187,27 +194,35 @@ function IntroSequence() {
   return (
     <View style={styles.root}>
       {beat < 2 ? (
-        <ImageBackground
-          source={beat === 0 ? art.beat1 : art.beat2}
-          resizeMode="cover"
-          style={styles.root}
-        >
+        <ImageBackground source={art.beat1} resizeMode="cover" style={styles.root}>
           <View style={styles.washiScrim} />
+          {beat === 1 ? (
+            <Image
+              resizeMode="contain"
+              source={art.beat2}
+              style={[
+                styles.lineageArt,
+                portrait
+                  ? { height: height * 0.64, top: height * 0.14, width: width * 0.96 }
+                  : { height: height * 0.76, left: width * 0.17, top: height * 0.1, width: width * 0.66 },
+              ]}
+            />
+          ) : null}
           <Pressable onPress={skipIntro} style={styles.skip}>
             <Text style={styles.skipText}>Skip</Text>
           </Pressable>
-          <View style={styles.introTitleBlock}>
+          <View style={[styles.introTitleBlock, portrait ? styles.introTitlePortrait : null]}>
             <Image resizeMode="contain" source={art.logo} style={styles.logo} />
             <View style={styles.seal}>
               <Text style={styles.sealText}>飛</Text>
             </View>
-            {beat === 1 ? (
-              <Text style={styles.introCopy}>
-                Long ago, paper learned to fly.{"\n"}Now, fold your own wings.
-              </Text>
-            ) : null}
           </View>
-          <PaperFold beat={beat} />
+          {beat === 0 ? <PaperFold beat={beat} /> : null}
+          <View style={[styles.narrationCard, portrait ? styles.narrationCardPortrait : null]}>
+            <Text style={styles.introCopy}>
+              {beat === 0 ? "Long ago, paper learned to fly." : "Now, fold your own wings."}
+            </Text>
+          </View>
         </ImageBackground>
       ) : (
         <ImageBackground source={art.wetland} resizeMode="cover" style={styles.root}>
@@ -222,6 +237,11 @@ function IntroSequence() {
                 <Pressable onPress={finishIntro} style={styles.primaryButton}>
                   <Text style={styles.primaryButtonText}>Begin</Text>
                 </Pressable>
+              </View>
+            ) : null}
+            {beat === 2 ? (
+              <View style={[styles.narrationCard, portrait ? styles.narrationCardPortrait : null]}>
+                <Text style={styles.introCopy}>Your painted world is waiting.</Text>
               </View>
             ) : null}
           </View>
@@ -283,64 +303,68 @@ function FoldCards() {
   const go = useAppFlow((state) => state.go);
   const selectedPlaneId = useAppFlow((state) => state.selectedPlaneId);
   const plane = PLANES.find((entry) => entry.id === selectedPlaneId) ?? PLANES[0];
-
-  return (
-    <ScreenFrame
-      title={`Fold ${plane.name}`}
-      subtitle="Grab a regular sheet of paper — printer paper is perfect!"
-    >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.horizontalScroller}>
-        {plane.folds.map((fold, index) => (
-          <View key={fold} style={styles.foldCard}>
-            <Text style={styles.foldStep}>{index + 1}</Text>
-            <FoldStepMedia
-              imageSource={foldArt[plane.id][index]}
-              videoSource={foldVideos[`${foldAssetPrefixes[plane.id]}-${index + 1}`]}
-            />
-            <Text style={styles.foldText}>{fold}</Text>
-          </View>
-        ))}
-      </ScrollView>
-      <ActionButton label="I folded it!" onPress={() => go("regionSelect")} />
-    </ScreenFrame>
+  const [step, setStep] = useState(0);
+  const { height, width } = useWindowDimensions();
+  const portrait = height > width;
+  const lastStep = step === plane.folds.length - 1;
+  const changeStep = (next: number) => setStep(Math.max(0, Math.min(plane.folds.length - 1, next)));
+  const swipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dx) > 12,
+        onPanResponderRelease: (_, gesture) => {
+          if (gesture.dx < -42) changeStep(step + 1);
+          if (gesture.dx > 42) changeStep(step - 1);
+        },
+      }),
+    [step, plane.folds.length],
   );
-}
 
-function FoldStepMedia({
-  imageSource,
-  videoSource,
-}: {
-  imageSource: ImageSourcePropType;
-  videoSource?: number;
-}) {
-  const [hasFirstFrame, setHasFirstFrame] = useState(false);
-  const player = useVideoPlayer(videoSource ?? null, (instance) => {
-    instance.loop = true;
-    instance.muted = true;
-    if (videoSource) {
-      instance.play();
-    }
-  });
-
-  useEffect(() => {
-    setHasFirstFrame(false);
-  }, [videoSource]);
-
-  if (!videoSource) {
-    return <Image resizeMode="contain" source={imageSource} style={styles.foldArt} />;
-  }
+  useEffect(() => setStep(0), [selectedPlaneId]);
 
   return (
-    <View style={styles.foldMedia}>
-      <Image resizeMode="contain" source={imageSource} style={styles.foldPoster} />
-      <VideoView
-        contentFit="contain"
-        nativeControls={false}
-        onFirstFrameRender={() => setHasFirstFrame(true)}
-        player={player}
-        style={[styles.foldVideo, hasFirstFrame ? styles.foldVideoReady : null]}
-      />
-    </View>
+    <ImageBackground source={art.beat1} resizeMode="cover" style={styles.foldScreen}>
+      <View style={[styles.foldHeader, portrait ? styles.foldHeaderPortrait : null]}>
+        <Text style={styles.foldScreenTitle}>Fold {plane.name}</Text>
+        <Text style={styles.foldPaperPrompt}>Grab a regular sheet of paper — printer paper is perfect!</Text>
+      </View>
+      <View {...swipeResponder.panHandlers} style={styles.foldStepStage}>
+        <Text style={styles.foldStepLabel}>STEP {step + 1} OF {plane.folds.length}</Text>
+        <Image
+          resizeMode="contain"
+          source={foldArt[plane.id][step]}
+          style={{
+            height: portrait ? Math.min(height * 0.52, width * 1.02) : height * 0.54,
+            width: portrait ? width - 24 : Math.min(width * 0.66, 760),
+          }}
+        />
+        <Text style={[styles.foldInstruction, portrait ? styles.foldInstructionPortrait : null]}>
+          {plane.folds[step]}
+        </Text>
+      </View>
+      <View style={styles.foldDots}>
+        {plane.folds.map((_, index) => (
+          <View key={index} style={[styles.foldDot, index === step ? styles.foldDotActive : null]} />
+        ))}
+      </View>
+      <View style={styles.foldNavigation}>
+        <Pressable
+          accessibilityLabel="Previous fold step"
+          disabled={step === 0}
+          onPress={() => changeStep(step - 1)}
+          style={[styles.foldArrowButton, step === 0 ? styles.foldArrowDisabled : null]}
+        >
+          <Text style={styles.foldArrowText}>‹</Text>
+        </Pressable>
+        {lastStep ? (
+          <ActionButton label="I folded it!" onPress={() => go("regionSelect")} />
+        ) : (
+          <Pressable accessibilityLabel="Next fold step" onPress={() => changeStep(step + 1)} style={styles.foldArrowButton}>
+            <Text style={styles.foldArrowText}>›</Text>
+          </Pressable>
+        )}
+      </View>
+    </ImageBackground>
   );
 }
 
@@ -350,6 +374,7 @@ function RegionSelect() {
   const go = useAppFlow((state) => state.go);
   const selectedChallengeTier = useAppFlow((state) => state.selectedChallengeTier);
   const selectChallengeTier = useAppFlow((state) => state.selectChallengeTier);
+  const resetFlight = useFlightState((state) => state.reset);
 
   return (
     <ScreenFrame title="Choose a region" subtitle="Each painted world has a course to explore.">
@@ -362,7 +387,7 @@ function RegionSelect() {
           >
             <Image source={art[region.concept]} resizeMode="cover" style={styles.regionImage} />
             <Text style={styles.cardTitle}>{region.name}</Text>
-            <Text style={styles.cardBody}>{region.tagline}</Text>
+            <Text style={styles.cardBody}>Inspired by {region.inspiredBy}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -381,7 +406,13 @@ function RegionSelect() {
           );
         })}
       </View>
-      <ActionButton label="Launch" onPress={() => go("flight")} />
+      <ActionButton
+        label="Launch"
+        onPress={() => {
+          resetFlight();
+          go("flight");
+        }}
+      />
     </ScreenFrame>
   );
 }
@@ -496,8 +527,10 @@ function ScreenFrame({
   subtitle: string;
   title: string;
 }) {
+  const { height, width } = useWindowDimensions();
+  const portrait = height > width;
   return (
-    <View style={styles.screenFrame}>
+    <View style={[styles.screenFrame, portrait ? styles.screenFramePortrait : styles.screenFrameLandscape]}>
       <View>
         <Text style={styles.screenTitle}>{title}</Text>
         <Text style={styles.screenSubtitle}>{subtitle}</Text>
@@ -552,6 +585,10 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
   },
+  loadingLogo: {
+    height: 120,
+    width: "82%",
+  },
   loadingText: {
     color: "#2B2B33",
     fontSize: 28,
@@ -569,6 +606,16 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     paddingTop: 12,
+  },
+  screenFramePortrait: {
+    gap: 14,
+    paddingHorizontal: 18,
+    paddingTop: 72,
+  },
+  screenFrameLandscape: {
+    gap: 8,
+    paddingHorizontal: 22,
+    paddingTop: 14,
   },
   screenTitle: {
     color: "#FFF2D5",
@@ -864,9 +911,15 @@ const styles = StyleSheet.create({
     right: 0,
     top: 46,
   },
+  introTitlePortrait: {
+    top: 70,
+  },
+  lineageArt: {
+    position: "absolute",
+  },
   logo: {
     height: 108,
-    width: 420,
+    width: "82%",
   },
   seal: {
     alignItems: "center",
@@ -886,8 +939,24 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: "900",
     lineHeight: 30,
-    marginTop: 16,
     textAlign: "center",
+  },
+  narrationCard: {
+    alignSelf: "center",
+    backgroundColor: "rgba(255, 250, 238, 0.94)",
+    borderColor: "rgba(43, 43, 51, 0.2)",
+    borderRadius: 8,
+    borderWidth: 1,
+    bottom: 24,
+    maxWidth: 560,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    position: "absolute",
+    width: "62%",
+  },
+  narrationCardPortrait: {
+    bottom: 54,
+    width: "88%",
   },
   skip: {
     backgroundColor: "rgba(244, 239, 227, 0.86)",
@@ -952,6 +1021,96 @@ const styles = StyleSheet.create({
     padding: 18,
     position: "absolute",
     width: 340,
+  },
+  foldScreen: {
+    backgroundColor: "#F4EFE3",
+    flex: 1,
+    paddingBottom: 14,
+  },
+  foldHeader: {
+    alignItems: "center",
+    paddingHorizontal: 18,
+    paddingTop: 14,
+  },
+  foldHeaderPortrait: {
+    paddingTop: 64,
+  },
+  foldScreenTitle: {
+    color: "#2B2B33",
+    fontSize: 24,
+    fontWeight: "900",
+  },
+  foldPaperPrompt: {
+    color: "#55616A",
+    fontSize: 13,
+    fontWeight: "800",
+    marginTop: 5,
+    textAlign: "center",
+  },
+  foldStepStage: {
+    alignItems: "center",
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+  },
+  foldStepLabel: {
+    color: "#B03A2E",
+    fontSize: 11,
+    fontWeight: "900",
+    marginBottom: 2,
+  },
+  foldInstruction: {
+    color: "#2B2B33",
+    fontSize: 22,
+    fontWeight: "900",
+    marginTop: 4,
+    textAlign: "center",
+  },
+  foldInstructionPortrait: {
+    fontSize: 25,
+    marginTop: 10,
+  },
+  foldDots: {
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  foldDot: {
+    backgroundColor: "rgba(43, 43, 51, 0.22)",
+    borderRadius: 5,
+    height: 8,
+    width: 8,
+  },
+  foldDotActive: {
+    backgroundColor: "#B03A2E",
+    width: 22,
+  },
+  foldNavigation: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingBottom: 8,
+    paddingHorizontal: 18,
+  },
+  foldArrowButton: {
+    alignItems: "center",
+    backgroundColor: "#F6BD55",
+    borderColor: "rgba(43, 43, 51, 0.2)",
+    borderRadius: 8,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: "center",
+    width: 48,
+  },
+  foldArrowDisabled: {
+    opacity: 0.28,
+  },
+  foldArrowText: {
+    color: "#241D17",
+    fontSize: 34,
+    fontWeight: "700",
+    lineHeight: 36,
   },
   beginTitle: {
     color: "#2B2B33",

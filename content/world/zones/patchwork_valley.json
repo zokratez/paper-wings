@@ -1,0 +1,45 @@
+{
+  "id": "patchwork_valley",
+  "name": "Patchwork Valley",
+  "concept": "patchwork",
+  "mapCoordinates": { "latitude": 43.4, "longitude": 11.3 },
+  "worldPosition": [0, 0, -4200],
+  "inspiredBy": "the farm fields of Europe",
+  "kidFact": "Different crops turn the hills into a giant living quilt.",
+  "craneFact": "Cranes fly with their long necks stretched straight ahead.",
+  "panorama": {
+    "sky": "art/world-layers/patchwork/sky.png",
+    "farMountains": "art/world-layers/patchwork/far-mountains.png",
+    "mist": "art/world-layers/patchwork/mist.png",
+    "clouds": "art/world-layers/patchwork/clouds.png",
+    "shore": "art/world-layers/patchwork/shore.png"
+  },
+  "neighbors": [
+    {
+      "zoneId": "canyon_dusk",
+      "direction": [0, 0, -1],
+      "distanceMeters": 4600,
+      "transitionStartMeters": 3900,
+      "corridor": "countryside",
+      "availableInV1": false
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "tuscan_farmhouses",
+      "name": "Tuscan farmhouses",
+      "position": [-5.8, 2.1, -47],
+      "paintedSilhouetteAsset": "art/world-layers/patchwork/shore.png",
+      "kind": "farmhouse",
+      "kidFact": "Farm families have shaped these hills for hundreds of years."
+    },
+    {
+      "id": "field_quilt",
+      "name": "The field quilt",
+      "position": [6.5, 0.2, -69],
+      "paintedSilhouetteAsset": "art/concepts/patchwork-valley.png",
+      "kind": "field_rows",
+      "kidFact": "Each color can be a different crop or season."
+    }
+  ]
+}

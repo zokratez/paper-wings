@@ -19,7 +19,8 @@ const MAX_ROLL = 1.3;
 const MAX_PITCH = 1;
 
 export function FlightHud({ regionId }: { regionId: string }) {
-  const { width: screenWidth } = useWindowDimensions();
+  const { height: screenHeight, width: screenWidth } = useWindowDimensions();
+  const portrait = screenHeight > screenWidth;
   const [briefingVisible, setBriefingVisible] = useState(true);
   const launched = useFlightState((state) => state.launched);
   const landed = useFlightState((state) => state.landed);
@@ -29,11 +30,16 @@ export function FlightHud({ regionId }: { regionId: string }) {
   const ringCount = useFlightState((state) => state.ringCount);
   const thermalCount = useFlightState((state) => state.thermalCount);
   const thermalChain = useFlightState((state) => state.thermalChain);
+  const nextRingDistance = useFlightState((state) => state.nextRingDistance);
+  const nextRingAngle = useFlightState((state) => state.nextRingAngle);
+  const nextRingOffscreen = useFlightState((state) => state.nextRingOffscreen);
+  const nearbyLandmark = useFlightState((state) => state.nearbyLandmark);
   const launch = useFlightState((state) => state.launch);
   const setInput = useFlightState((state) => state.setInput);
   const togglePause = useFlightState((state) => state.togglePause);
   const recordFlight = useAppFlow((state) => state.recordFlight);
   const challengeTier = useAppFlow((state) => state.selectedChallengeTier);
+  const completedFlightCount = useAppFlow((state) => state.completedFlightCount);
   const submitted = useRef(false);
   const previousFeedback = useRef({ rings: 0, thermals: 0 });
   const ringPlayer = useAudioPlayer(require("../../art/audio/ring-chime.wav"));
@@ -76,8 +82,8 @@ export function FlightHud({ regionId }: { regionId: string }) {
 
   const updateInput = (event: GestureResponderEvent, dx: number, dy: number) => {
     setInput({
-      roll: Math.max(-MAX_ROLL, Math.min(MAX_ROLL, (dx / screenWidth) * 2.6)),
-      pitch: Math.max(-MAX_PITCH, Math.min(MAX_PITCH, (-dy / screenWidth) * 2)),
+      roll: Math.max(-MAX_ROLL, Math.min(MAX_ROLL, (dx / Math.max(screenWidth * 0.32, 120)) * MAX_ROLL)),
+      pitch: Math.max(-MAX_PITCH, Math.min(MAX_PITCH, (-dy / Math.max(screenHeight * 0.28, 110)) * MAX_PITCH)),
     });
   };
 
@@ -112,7 +118,7 @@ export function FlightHud({ regionId }: { regionId: string }) {
     <View pointerEvents="box-none" style={styles.root}>
       <View {...responder.panHandlers} style={styles.touchZone} />
       {briefingVisible ? (
-        <View style={styles.briefingCard}>
+        <View style={[styles.briefingCard, portrait ? styles.briefingCardPortrait : null]}>
           <Text style={styles.briefingEyebrow}>INSPIRED BY</Text>
           <Text style={styles.briefingPlace}>{region.inspiredBy}</Text>
           <Text style={styles.briefingFact}>{region.kidFact}</Text>
@@ -131,7 +137,7 @@ export function FlightHud({ regionId }: { regionId: string }) {
           {...launchResponder.panHandlers}
           accessibilityLabel="Launch plane"
           onPress={launch}
-          style={styles.launchGestureZone}
+          style={[styles.launchGestureZone, portrait ? styles.launchGestureZonePortrait : null]}
         >
           <Text style={styles.launchHint}>Pull back and release</Text>
         </Pressable>
@@ -146,6 +152,39 @@ export function FlightHud({ regionId }: { regionId: string }) {
           <Text style={styles.value}>{flightTime.toFixed(1)} s</Text>
         </View>
       </View>
+      {launched && nextRingDistance !== null ? (
+        <View style={[styles.nextRingChip, portrait ? styles.nextRingChipPortrait : null]}>
+          <Text style={styles.nextRingText}>Next ring {Math.round(nextRingDistance)}m</Text>
+        </View>
+      ) : null}
+      {launched && nextRingOffscreen ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.edgeArrow,
+            {
+              left: screenWidth / 2 + Math.cos(nextRingAngle) * Math.min(screenWidth * 0.38, 300) - 20,
+              top: screenHeight / 2 - Math.sin(nextRingAngle) * Math.min(screenHeight * 0.33, 180) - 20,
+              transform: [{ rotate: `${Math.PI / 2 - nextRingAngle}rad` }],
+            },
+          ]}
+        >
+          <Text style={styles.edgeArrowText}>↑</Text>
+        </View>
+      ) : null}
+      {launched && completedFlightCount < 3 && flightTime < 12 ? (
+        <View pointerEvents="none" style={styles.coachHint}>
+          <Text style={styles.coachHintText}>
+            {flightTime < 4 ? "Drag up to climb · down to dive" : flightTime < 8 ? "Drag left or right to bank" : "Follow the golden trail"}
+          </Text>
+        </View>
+      ) : null}
+      {launched && nearbyLandmark ? (
+        <View pointerEvents="none" style={styles.landmarkFact}>
+          <Text style={styles.landmarkName}>{nearbyLandmark.name}</Text>
+          <Text style={styles.landmarkFactText}>{nearbyLandmark.fact}</Text>
+        </View>
+      ) : null}
       <Pressable accessibilityLabel="Pause" onPress={togglePause} style={styles.pauseButton}>
         <Text style={styles.pauseText}>{paused ? "▶" : "Ⅱ"}</Text>
       </Pressable>
@@ -191,6 +230,12 @@ const styles = StyleSheet.create({
     right: "32%",
     top: 110,
   },
+  launchGestureZonePortrait: {
+    bottom: 132,
+    left: "12%",
+    right: "12%",
+    top: 154,
+  },
   launchHint: {
     color: "#FFF2D5",
     fontSize: 16,
@@ -210,6 +255,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     width: "72%",
+  },
+  briefingCardPortrait: {
+    marginTop: 82,
+    paddingHorizontal: 14,
+    width: "90%",
   },
   briefingEyebrow: {
     color: "#A44331",
@@ -298,6 +348,81 @@ const styles = StyleSheet.create({
     right: 16,
     top: 18,
     width: 34,
+  },
+  nextRingChip: {
+    alignSelf: "center",
+    backgroundColor: "rgba(11, 22, 35, 0.7)",
+    borderColor: "rgba(246, 189, 85, 0.72)",
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    position: "absolute",
+    top: 18,
+  },
+  nextRingText: {
+    color: "#FFF2D5",
+    fontSize: 12,
+    fontWeight: "900",
+  },
+  nextRingChipPortrait: {
+    top: 72,
+  },
+  edgeArrow: {
+    alignItems: "center",
+    backgroundColor: "rgba(246, 189, 85, 0.9)",
+    borderRadius: 20,
+    height: 40,
+    justifyContent: "center",
+    position: "absolute",
+    width: 40,
+  },
+  edgeArrowText: {
+    color: "#241D17",
+    fontSize: 24,
+    fontWeight: "900",
+    lineHeight: 27,
+  },
+  coachHint: {
+    alignSelf: "center",
+    backgroundColor: "rgba(244, 239, 227, 0.92)",
+    borderRadius: 8,
+    bottom: 26,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    position: "absolute",
+  },
+  coachHintText: {
+    color: "#2B2B33",
+    fontSize: 13,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  landmarkFact: {
+    alignSelf: "center",
+    backgroundColor: "rgba(244, 239, 227, 0.94)",
+    borderColor: "rgba(176, 58, 46, 0.3)",
+    borderRadius: 8,
+    borderWidth: 1,
+    bottom: 68,
+    maxWidth: 360,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    position: "absolute",
+    width: "70%",
+  },
+  landmarkName: {
+    color: "#B03A2E",
+    fontSize: 11,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  landmarkFactText: {
+    color: "#2B2B33",
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 2,
+    textAlign: "center",
   },
   pauseText: {
     color: "#FFF2D5",

@@ -28,6 +28,7 @@ import {
 import { PaintedCraneFlock, PaintedPanorama } from "@/components/painted-world";
 import dart from "../../content/planes/classic_dart.json";
 import { CHALLENGE_GOALS, PLANES } from "@/content/catalog";
+import { getWorldZone, toWorldCoordinates, ZoneLandmark } from "@/content/world-zones";
 import wetland from "../../content/regions/wetland_dawn.json";
 import { useFlightState } from "@/state/flight-state";
 import { useAppFlow } from "@/state/app-flow";
@@ -131,8 +132,10 @@ export function WetlandScene({
       <SceneEnvironment palette={palette} sunT={sunT} />
       <CameraDrift continueAfterLaunch={cameraMode === "tableau"} scriptedIntro={scriptedIntro} />
       <SkyDome palette={palette} />
-      <PaintedPanorama region={concept} sunT={sunT} tint={palette.skyHorizon} />
+      <PaintedPanorama zoneId={regionId} sunT={sunT} tint={palette.skyHorizon} />
       <SunGlow palette={palette} sunT={sunT} />
+      <ZoneLandmarks palette={palette} zoneId={regionId} />
+      <TransitionCorridor palette={palette} zoneId={regionId} />
       <RepeatingWorld
         concept={concept}
         mode={mode}
@@ -142,11 +145,13 @@ export function WetlandScene({
         weather={weather}
       />
       <PaintedCraneFlock />
+      <NextRingMoteTrail palette={palette} />
       <RingPetalBurst palette={palette} />
       <FlightPlane
         chaseCamera={cameraMode === "chase"}
         palette={palette}
         planeId={planeId}
+        regionId={regionId}
         sunT={sunT}
       />
     </Canvas>
@@ -240,7 +245,6 @@ function WetlandLayers({
       <LightStreaks mode={mode} palette={palette} sunT={sunT} weather={weather} />
       <RainRings palette={palette} weather={weather} />
       <Reeds palette={palette} weather={weather} />
-      <Crane palette={palette} />
       <AirMotes palette={palette} sunT={sunT} weather={weather} />
     </group>
   );
@@ -308,7 +312,7 @@ function SunGlow({
   sunT: number;
 }) {
   const sun = getSunPosition(sunT);
-  const glowScale = 1 + palette.streakIntensity * 0.7;
+  const glowScale = 0.72 + palette.streakIntensity * 0.18;
   const groupRef = useRef<Group>(null);
   const { camera } = useThree();
 
@@ -318,19 +322,19 @@ function SunGlow({
 
   return (
     <group ref={groupRef} position={[sun.x, sun.y, -54]}>
-      {[8.2, 4.2].map((size, index) => (
+      {[2.8, 1.55].map((size, index) => (
         <mesh key={size} scale={[size * glowScale, size * glowScale, 1]}>
           <circleGeometry args={[1, 48]} />
           <meshBasicMaterial
             blending={AdditiveBlending}
             color={index === 0 ? palette.glow : palette.sun}
             depthWrite={false}
-            opacity={[0.08, 0.14][index]}
+            opacity={[0.07, 0.12][index]}
             transparent
           />
         </mesh>
       ))}
-      <mesh scale={[0.65, 0.65, 1]}>
+      <mesh scale={[0.5, 0.5, 1]}>
         <circleGeometry args={[1, 48]} />
         <meshBasicMaterial color={palette.sun} fog={false} />
       </mesh>
@@ -622,7 +626,6 @@ function ReflectionModeLayer({
           />
         </mesh>
       </group>
-      <CraneReflection mode={mode} palette={palette} weather={weather} />
     </group>
   );
 }
@@ -648,6 +651,7 @@ function WaterPlane({
           uTime: { value: 0 },
           uWater: { value: new Color(palette.water) },
           uStreak: { value: new Color(palette.streak) },
+          uCloud: { value: new Color(palette.cloud) },
           uMode: { value: mode === "A" ? 0 : 1 },
           uRain: { value: weather === "rain" ? 1 : 0 },
           uStreakIntensity: { value: palette.streakIntensity },
@@ -665,6 +669,7 @@ function WaterPlane({
           uniform float uTime;
           uniform vec3 uWater;
           uniform vec3 uStreak;
+          uniform vec3 uCloud;
           uniform float uMode;
           uniform float uRain;
           uniform float uStreakIntensity;
@@ -681,6 +686,9 @@ function WaterPlane({
             streak *= mix(0.75, 1.35, uMode);
             streak *= mix(1.0, 0.45, uRain);
             vec3 color = mix(uWater, uStreak, streak);
+            float cloudShape = smoothstep(0.42, 0.78, sin(vUv.x * 8.0 + wave * 34.0) * 0.5 + 0.5);
+            float cloudReflection = cloudShape * smoothstep(0.34, 0.88, vUv.y) * (1.0 - vUv.y) * 0.28;
+            color = mix(color, uCloud, cloudReflection);
             color = mix(color, vec3(0.53, 0.63, 0.68), rainLines * uRain * 0.12);
             gl_FragColor = vec4(color, 0.92);
           }
@@ -692,6 +700,7 @@ function WaterPlane({
   useEffect(() => {
     material.uniforms.uWater.value = new Color(palette.water);
     material.uniforms.uStreak.value = new Color(palette.streak);
+    material.uniforms.uCloud.value = new Color(palette.cloud);
     material.uniforms.uMode.value = mode === "A" ? 0 : 1;
     material.uniforms.uRain.value = weather === "rain" ? 1 : 0;
     material.uniforms.uStreakIntensity.value = palette.streakIntensity;
@@ -858,48 +867,6 @@ function Reeds({
   );
 }
 
-function Crane({ palette }: { palette: WetlandPalette }) {
-  const groupRef = useRef<Group>(null);
-
-  useFrame(({ clock }) => {
-    if (groupRef.current) {
-      groupRef.current.position.y = 0.42 + Math.sin(clock.elapsedTime * 1.2) * 0.025;
-      groupRef.current.rotation.z = Math.sin(clock.elapsedTime * 0.8) * 0.018;
-    }
-  });
-
-  return (
-    <group ref={groupRef} position={[2.2, 0.42, -8.6]} scale={[0.9, 0.9, 0.9]}>
-      <mesh scale={[0.74, 0.36, 1]}>
-        <circleGeometry args={[1, 32]} />
-        <meshBasicMaterial color="#F4EFE3" side={DoubleSide} />
-      </mesh>
-      <mesh position={[0.62, 0.24, 0]} rotation={[0, 0, -0.75]} scale={[0.1, 0.88, 1]}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial color="#202536" side={DoubleSide} />
-      </mesh>
-      <mesh position={[0.94, 0.74, 0]} scale={[0.2, 0.2, 1]}>
-        <circleGeometry args={[1, 24]} />
-        <meshBasicMaterial color="#F4EFE3" side={DoubleSide} />
-      </mesh>
-      <mesh position={[0.96, 0.9, 0]} scale={[0.16, 0.08, 1]}>
-        <circleGeometry args={[1, 18]} />
-        <meshBasicMaterial color="#B6312D" side={DoubleSide} />
-      </mesh>
-      <mesh position={[1.17, 0.74, 0]} scale={[0.34, 0.045, 1]}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial color="#1A1B23" side={DoubleSide} />
-      </mesh>
-      {[-0.14, 0.12].map((x) => (
-        <mesh key={x} position={[x, -0.56, 0]} scale={[0.035, 0.8, 1]}>
-          <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial color="#1A1B23" side={DoubleSide} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 function CraneCompanions({
   palette,
   scriptedIntro,
@@ -947,31 +914,6 @@ function CraneCompanions({
           </mesh>
         </group>
       ))}
-    </group>
-  );
-}
-
-function CraneReflection({
-  mode,
-  palette,
-  weather,
-}: {
-  mode: ReflectionMode;
-  palette: WetlandPalette;
-  weather: WeatherState;
-}) {
-  const opacity = (mode === "A" ? 0.18 : 0.28) * (weather === "rain" ? 0.5 : 1);
-
-  return (
-    <group position={[2.2, -0.3, -8.6]} scale={[0.9, mode === "A" ? -0.34 : -0.54, 0.9]}>
-      <mesh scale={[0.74, 0.36, 1]}>
-        <circleGeometry args={[1, 32]} />
-        <meshBasicMaterial color={palette.fog} opacity={opacity} transparent />
-      </mesh>
-      <mesh position={[0.62, 0.24, 0]} rotation={[0, 0, -0.75]} scale={[0.1, 0.88, 1]}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial color={palette.fog} opacity={opacity} transparent />
-      </mesh>
     </group>
   );
 }
@@ -1115,6 +1057,9 @@ function RouteRings({
   const challengeTier = useAppFlow((state) => state.selectedChallengeTier);
   const routeLength = CHALLENGE_GOALS[challengeTier].rings;
   const ringRadius = challengeTier === "bronze" ? 0.9 : challengeTier === "silver" ? 0.74 : 0.62;
+  const nextIndex = RING_ROUTE.slice(0, routeLength).findIndex(
+    (_, index) => !collected.includes(`${chunkIndex}:${index}`),
+  );
 
   useFrame(({ clock }) => {
     groupRef.current?.children.forEach((child, index) => {
@@ -1131,14 +1076,16 @@ function RouteRings({
         if (collected.includes(key)) {
           return null;
         }
+        const isNext = index === nextIndex;
         return (
-          <group key={key} position={[ring.x, ring.y, ring.z]}>
+          <group key={key} position={[ring.x, ring.y, ring.z]} scale={isNext ? 1.18 : 1}>
             <mesh>
               <torusGeometry args={[ringRadius, 0.1, 12, 40]} />
               <meshBasicMaterial
                 blending={AdditiveBlending}
-                color={palette.streak}
+                color={isNext ? palette.glow : palette.streak}
                 depthWrite={false}
+                opacity={isNext ? 1 : 0.52}
                 transparent
               />
             </mesh>
@@ -1146,6 +1093,54 @@ function RouteRings({
         );
       })}
     </group>
+  );
+}
+
+function NextRingMoteTrail({ palette }: { palette: WetlandPalette }) {
+  const pointsRef = useRef<Points>(null);
+  const geometry = useMemo(() => {
+    const next = new BufferGeometry();
+    next.setAttribute("position", new BufferAttribute(new Float32Array(18 * 3), 3));
+    return next;
+  }, []);
+
+  useFrame(({ clock }) => {
+    const points = pointsRef.current;
+    if (!points) {
+      return;
+    }
+    const flight = useFlightState.getState();
+    const origin = new Vector3(...flight.position);
+    const target = getNextRingTarget(origin, flight.distance);
+    points.visible = flight.launched && target !== null;
+    if (!target) {
+      return;
+    }
+    const positions = geometry.attributes.position as BufferAttribute;
+    for (let index = 0; index < positions.count; index += 1) {
+      const t = (index + 1) / (positions.count + 1);
+      const ripple = Math.sin(clock.elapsedTime * 2.2 + index * 1.7) * 0.09;
+      positions.setXYZ(
+        index,
+        origin.x + (target.x - origin.x) * t + ripple,
+        origin.y + (target.y - origin.y) * t + Math.sin(t * Math.PI) * 0.4,
+        origin.z + (target.worldZ - origin.z) * t,
+      );
+    }
+    positions.needsUpdate = true;
+  });
+
+  return (
+    <points ref={pointsRef} geometry={geometry} visible={false}>
+      <pointsMaterial
+        blending={AdditiveBlending}
+        color={palette.glow}
+        depthWrite={false}
+        opacity={0.88}
+        size={0.12}
+        transparent
+      />
+    </points>
   );
 }
 
@@ -1224,21 +1219,96 @@ function RingPetalBurst({ palette }: { palette: WetlandPalette }) {
   );
 }
 
+function ZoneLandmarks({ palette, zoneId }: { palette: WetlandPalette; zoneId: string }) {
+  const zone = getWorldZone(zoneId);
+  return (
+    <group>
+      {zone.landmarks.map((landmark) => (
+        <LandmarkSilhouette key={landmark.id} landmark={landmark} palette={palette} />
+      ))}
+    </group>
+  );
+}
+
+function LandmarkSilhouette({ landmark, palette }: { landmark: ZoneLandmark; palette: WetlandPalette }) {
+  const position = landmark.position;
+  if (landmark.kind === "farmhouse") {
+    return (
+      <group position={position} userData={{ paintedSilhouetteAsset: landmark.paintedSilhouetteAsset }}>
+        <mesh><boxGeometry args={[2.4, 1.2, 0.8]} /><meshBasicMaterial color="#F1E4C9" /></mesh>
+        <mesh position={[0, 0.85, 0]} rotation={[0, 0, Math.PI / 4]}>
+          <boxGeometry args={[1.55, 1.55, 0.84]} /><meshBasicMaterial color="#9B4B38" />
+        </mesh>
+      </group>
+    );
+  }
+  if (landmark.kind === "mesa" || landmark.kind === "mountain_peak") {
+    return (
+      <mesh position={position} userData={{ paintedSilhouetteAsset: landmark.paintedSilhouetteAsset }}>
+        {landmark.kind === "mesa" ? <boxGeometry args={[5.2, 3.6, 1.2]} /> : <coneGeometry args={[4.2, 6.8, 5]} />}
+        <meshBasicMaterial color={palette.mountains[1]} opacity={0.72} transparent />
+      </mesh>
+    );
+  }
+  if (landmark.kind === "river_path" || landmark.kind === "field_rows") {
+    return (
+      <mesh position={position} rotation={[-Math.PI / 2, 0, landmark.kind === "river_path" ? 0.3 : -0.12]}>
+        <planeGeometry args={[landmark.kind === "river_path" ? 1.3 : 7.2, 13]} />
+        <meshBasicMaterial color={landmark.kind === "river_path" ? palette.water : "#D8BE6A"} opacity={0.62} transparent />
+      </mesh>
+    );
+  }
+  return (
+    <group position={position} userData={{ paintedSilhouetteAsset: landmark.paintedSilhouetteAsset }}>
+      {[-1.7, -0.8, 0.2, 1.2].map((x, index) => (
+        <mesh key={x} position={[x, 0.45 + index * 0.08, 0]} scale={[0.22, 1.2 + index * 0.18, 0.22]}>
+          <coneGeometry args={[1, 1, 4]} />
+          <meshBasicMaterial color={mixHex(palette.streak, "#5F4B24", 0.5)} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function TransitionCorridor({ palette, zoneId }: { palette: WetlandPalette; zoneId: string }) {
+  const distance = useFlightState((state) => state.distance);
+  const neighbor = getWorldZone(zoneId).neighbors[0];
+  if (!neighbor || distance < neighbor.transitionStartMeters) {
+    return null;
+  }
+  return (
+    <mesh position={[0, 0.015, -80]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[180, 160]} />
+      <meshBasicMaterial
+        color={neighbor.corridor === "open_water" ? palette.water : "#9CAD68"}
+        opacity={0.9}
+        transparent
+      />
+    </mesh>
+  );
+}
+
 function FlightPlane({
   chaseCamera,
   palette,
   planeId,
+  regionId,
   sunT,
 }: {
   chaseCamera: boolean;
   palette: WetlandPalette;
   planeId: string;
+  regionId: string;
   sunT: number;
 }) {
   const groupRef = useRef<Group>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const launchToken = useFlightState((state) => state.launchToken);
   const setTelemetry = useFlightState((state) => state.setTelemetry);
+  const setGuidance = useFlightState((state) => state.setGuidance);
+  const setPosition = useFlightState((state) => state.setPosition);
+  const setWorldPosition = useFlightState((state) => state.setWorldPosition);
+  const setNearbyLandmark = useFlightState((state) => state.setNearbyLandmark);
   const collectRing = useFlightState((state) => state.collectRing);
   const land = useFlightState((state) => state.land);
   const tuning = useMemo(() => getPlaneTuning(planeId), [planeId]);
@@ -1260,6 +1330,8 @@ function FlightPlane({
     elapsed: 0,
     distance: 0,
     lastTelemetry: 0,
+    lastGuidance: 0,
+    smoothedInput: { roll: 0, pitch: 0 },
   });
 
   useEffect(() => {
@@ -1271,6 +1343,8 @@ function FlightPlane({
     state.elapsed = 0;
     state.distance = 0;
     state.lastTelemetry = 0;
+    state.lastGuidance = 0;
+    state.smoothedInput = { roll: 0, pitch: 0 };
   }, [launchToken, tuning.baseSpeed]);
 
   useFrame((_, delta) => {
@@ -1285,7 +1359,10 @@ function FlightPlane({
     if (state.launched && !state.paused) {
       frame.accumulator += clampedDelta;
       while (frame.accumulator >= FIXED_STEP) {
-        stepFlight(frame, state.input, frame.elapsed, tuning);
+        const smoothing = 1 - Math.exp(-11 * FIXED_STEP);
+        frame.smoothedInput.roll += (state.input.roll - frame.smoothedInput.roll) * smoothing;
+        frame.smoothedInput.pitch += (state.input.pitch - frame.smoothedInput.pitch) * smoothing;
+        stepFlight(frame, frame.smoothedInput, frame.elapsed, tuning);
         frame.accumulator -= FIXED_STEP;
         frame.elapsed += FIXED_STEP;
       }
@@ -1301,6 +1378,10 @@ function FlightPlane({
           flightTime: frame.elapsed,
           thermal: thermal?.key ?? null,
         });
+        const localPosition = frame.position.toArray() as [number, number, number];
+        setPosition(localPosition);
+        setWorldPosition(toWorldCoordinates(regionId, localPosition));
+        setNearbyLandmark(getNearbyLandmark(regionId, frame.position));
         frame.lastTelemetry = frame.elapsed;
       }
       if (frame.elapsed > 38 && frame.position.y <= 0.22) {
@@ -1322,14 +1403,30 @@ function FlightPlane({
       const up = WORLD_UP.clone().applyQuaternion(frame.rotation).normalize();
       const cameraTarget = frame.position
         .clone()
-        .add(forward.multiplyScalar(2.6))
-        .add(up.multiplyScalar(0.2));
+        .add(forward.multiplyScalar(4.2))
+        .add(up.multiplyScalar(0.08));
+      const portrait = size.height > size.width;
       const cameraPosition = frame.position
         .clone()
-        .sub(FORWARD.clone().applyQuaternion(frame.rotation).normalize().multiplyScalar(5.4))
-        .add(WORLD_UP.clone().multiplyScalar(1.8));
+        .sub(FORWARD.clone().applyQuaternion(frame.rotation).normalize().multiplyScalar(portrait ? 6.8 : 5.8))
+        .add(WORLD_UP.clone().multiplyScalar(portrait ? 2.35 : 1.9));
       camera.position.lerp(cameraPosition, 1 - Math.exp(-delta * 4.8));
       camera.lookAt(cameraTarget);
+      if (state.launched && frame.elapsed - frame.lastGuidance >= 0.1) {
+        const target = getNextRingTarget(frame.position, frame.distance);
+        if (target) {
+          const projected = new Vector3(target.x, target.y, target.worldZ).project(camera);
+          setGuidance({
+            nextRingAngle: Math.atan2(projected.y, projected.x),
+            nextRingDistance: frame.position.distanceTo(new Vector3(target.x, target.y, target.worldZ)),
+            nextRingOffscreen:
+              projected.z < -1 || projected.z > 1 || Math.abs(projected.x) > 0.82 || Math.abs(projected.y) > 0.76,
+          });
+        } else {
+          setGuidance({ nextRingAngle: 0, nextRingDistance: null, nextRingOffscreen: false });
+        }
+        frame.lastGuidance = frame.elapsed;
+      }
     }
   });
 
@@ -1398,7 +1495,8 @@ function stepFlight(
     acceleration.y += axisStrength * heightStrength * tuning.windSensitivity * tuning.thermalMultiplier * 5.2;
   }
 
-  acceleration.x += input.roll * Math.max(speed, tuning.baseSpeed) * 0.3;
+  acceleration.x += input.roll * Math.max(speed, tuning.baseSpeed) * 0.48;
+  acceleration.y += input.pitch * 11.5;
   if (landing) {
     acceleration.y -= 4.2;
     frame.velocity.y = Math.min(frame.velocity.y, -0.34);
@@ -1421,7 +1519,7 @@ function stepFlight(
   }
 
   const target = new Quaternion().setFromEuler(
-    new Euler(-input.pitch * 0.34, 0, -input.roll * 0.58),
+    new Euler(-input.pitch * 0.52, 0, -input.roll * 0.72),
   );
   frame.rotation.slerp(target, 1 - Math.exp(-tuning.stability * 7 * FIXED_STEP));
 }
@@ -1464,6 +1562,29 @@ function getRingHit(position: Vector3, distance: number) {
     }
   }
   return null;
+}
+
+function getNextRingTarget(position: Vector3, distance: number) {
+  const chunkIndex = Math.floor(distance / 42);
+  const worldOffset = -chunkIndex * 42;
+  const collected = useFlightState.getState().collectedRingKeys;
+  const challengeTier = useAppFlow.getState().selectedChallengeTier;
+  const ringCount = CHALLENGE_GOALS[challengeTier].rings;
+  for (let index = 0; index < ringCount; index += 1) {
+    const key = `${chunkIndex}:${index}`;
+    if (!collected.includes(key)) {
+      const ring = RING_ROUTE[index];
+      return { ...ring, key, worldZ: worldOffset + ring.z };
+    }
+  }
+  return null;
+}
+
+function getNearbyLandmark(zoneId: string, position: Vector3) {
+  const landmark = getWorldZone(zoneId).landmarks.find((entry) =>
+    Math.hypot(position.x - entry.position[0], position.z - entry.position[2]) <= 10,
+  );
+  return landmark ? { name: landmark.name, fact: landmark.kidFact } : null;
 }
 
 function makePaperGrain() {

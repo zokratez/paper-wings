@@ -30,6 +30,7 @@ type AppFlowState = {
   selectedPlaneId: string;
   selectedRegionId: string;
   selectedChallengeTier: ChallengeTier;
+  completedFlightCount: number;
   lastFlight: {
     distance: number;
     time: number;
@@ -55,8 +56,9 @@ type AppFlowState = {
   resetIntroForReplay: () => void;
 };
 
-const HAS_SEEN_INTRO_KEY = "paper-wings:customer-flow-v2:hasSeenIntro";
+const HAS_SEEN_INTRO_KEY = "paper-wings:customer-flow-v3:hasSeenIntro";
 const PROGRESS_KEY = "paper-wings:progress";
+const FLIGHT_COUNT_KEY = "paper-wings:completedFlightCount";
 
 function progressKey(planeId: string, regionId: string) {
   return `${planeId}:${regionId}`;
@@ -86,12 +88,14 @@ export const useAppFlow = create<AppFlowState>((set, get) => ({
   selectedPlaneId: PLANES[0].id,
   selectedRegionId: REGIONS[0].id,
   selectedChallengeTier: "bronze",
+  completedFlightCount: 0,
   lastFlight: null,
   progress: makeInitialProgress(),
   hydrate: async () => {
-    const [introValue, progressValue] = await Promise.all([
+    const [introValue, progressValue, flightCountValue] = await Promise.all([
       AsyncStorage.getItem(HAS_SEEN_INTRO_KEY),
       AsyncStorage.getItem(PROGRESS_KEY),
+      AsyncStorage.getItem(FLIGHT_COUNT_KEY),
     ]);
     const hasSeenIntro = introValue === "true";
     const savedProgress = progressValue ? JSON.parse(progressValue) : {};
@@ -100,6 +104,7 @@ export const useAppFlow = create<AppFlowState>((set, get) => ({
       hasSeenIntro,
       screen: hasSeenIntro ? "hub" : "intro",
       progress: { ...makeInitialProgress(), ...savedProgress },
+      completedFlightCount: Number(flightCountValue ?? 0),
     });
   },
   showIntro: () => set({ screen: "intro" }),
@@ -144,10 +149,15 @@ export const useAppFlow = create<AppFlowState>((set, get) => ({
       badge: badgeForTiers(completedTiers),
     };
     const progress = { ...get().progress, [key]: next };
-    await AsyncStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
+    const completedFlightCount = get().completedFlightCount + 1;
+    await Promise.all([
+      AsyncStorage.setItem(PROGRESS_KEY, JSON.stringify(progress)),
+      AsyncStorage.setItem(FLIGHT_COUNT_KEY, String(completedFlightCount)),
+    ]);
     set({
       lastFlight: { distance, time, rings, thermalChain, completedTier },
       progress,
+      completedFlightCount,
       screen: "summary",
     });
   },

@@ -1,3 +1,5 @@
+import { WORLD_ZONES, ZoneConcept } from "@/content/world-zones";
+
 export type PlaneDifficulty = "Beginner" | "Intermediate" | "Advanced";
 
 export type PlaneCatalogEntry = {
@@ -18,7 +20,7 @@ export type PlaneCatalogEntry = {
 export type RegionCatalogEntry = {
   id: string;
   name: string;
-  concept: "wetland" | "patchwork" | "canyon" | "blossom";
+  concept: ZoneConcept;
   tagline: string;
   inspiredBy: string;
   kidFact: string;
@@ -212,44 +214,21 @@ export const PLANES: PlaneCatalogEntry[] = [
   },
 ];
 
-export const REGIONS: RegionCatalogEntry[] = [
-  {
-    id: "wetland_dawn",
-    name: "Wetland Dawn",
-    concept: "wetland",
-    tagline: "Crane lake, teal water, orange cloud light.",
-    inspiredBy: "Kushiro Shitsugen, Japan",
-    kidFact: "Japan's biggest wetland gives cranes room to dance.",
-    craneFact: "Red-crowned cranes bow and leap together when they dance.",
-  },
-  {
-    id: "patchwork_valley",
-    name: "Patchwork Valley",
-    concept: "patchwork",
-    tagline: "Quilted fields, red roofs, soft green thermals.",
-    inspiredBy: "Biei, Hokkaido",
-    kidFact: "Different crops turn these hills into a giant quilt.",
-    craneFact: "Cranes fly with their long necks stretched straight ahead.",
-  },
-  {
-    id: "canyon_dusk",
-    name: "Canyon Dusk",
-    concept: "canyon",
-    tagline: "Layered mesas under ember dusk.",
-    inspiredBy: "Zhangye Danxia, China",
-    kidFact: "Minerals painted these rock layers over millions of years.",
-    craneFact: "Some cranes migrate thousands of miles every year.",
-  },
-  {
-    id: "blossom_overlook",
-    name: "Blossom Overlook",
-    concept: "blossom",
-    tagline: "Petals, high ridges, pale spring sky.",
-    inspiredBy: "Mount Yoshino, Japan",
-    kidFact: "More than thirty thousand cherry trees bloom on this mountain.",
-    craneFact: "A crane's wide wings help it ride rising warm air.",
-  },
-];
+const REGION_TAGLINES: Record<string, string> = {
+  wetland_dawn: "Crane lake, teal water, orange cloud light.",
+  patchwork_valley: "Quilted fields, red roofs, soft green thermals.",
+  canyon_dusk: "Layered mesas under ember dusk.",
+};
+
+export const REGIONS: RegionCatalogEntry[] = WORLD_ZONES.map((zone) => ({
+  id: zone.id,
+  name: zone.name,
+  concept: zone.concept,
+  tagline: REGION_TAGLINES[zone.id],
+  inspiredBy: zone.inspiredBy,
+  kidFact: zone.kidFact,
+  craneFact: zone.craneFact,
+}));
 
 export function badgeFor(distance: number): ProgressRecord["badge"] {
   if (distance >= 180) {
