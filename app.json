@@ -28,6 +28,12 @@
     },
     "plugins": [
       "expo-video"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e3e5acbd-d017-4b1b-b4c9-7df98d919347"
+      }
+    },
+    "owner": "ooabisabi"
   }
 }
