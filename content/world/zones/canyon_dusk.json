@@ -1,0 +1,45 @@
+{
+  "id": "canyon_dusk",
+  "name": "Canyon Dusk",
+  "concept": "canyon",
+  "mapCoordinates": { "latitude": 36.1069, "longitude": -112.1129 },
+  "worldPosition": [0, 0, -8800],
+  "inspiredBy": "the Grand Canyon, USA",
+  "kidFact": "The Colorado River carved these rock layers over millions of years.",
+  "craneFact": "Some cranes migrate thousands of miles every year.",
+  "panorama": {
+    "sky": "art/world-layers/canyon/sky.png",
+    "farMountains": "art/world-layers/canyon/far-mountains.png",
+    "mist": "art/world-layers/canyon/mist.png",
+    "clouds": "art/world-layers/canyon/clouds.png",
+    "shore": "art/world-layers/canyon/shore.png"
+  },
+  "neighbors": [
+    {
+      "zoneId": "wetland_dawn",
+      "direction": [0, 0, -1],
+      "distanceMeters": 5200,
+      "transitionStartMeters": 4500,
+      "corridor": "open_water",
+      "availableInV1": false
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "colorado_river",
+      "name": "Colorado River",
+      "position": [5.5, 0.1, -49],
+      "paintedSilhouetteAsset": "art/concepts/canyon-dusk.png",
+      "kind": "river_path",
+      "kidFact": "The river keeps cutting the canyon a tiny bit deeper."
+    },
+    {
+      "id": "temple_butte",
+      "name": "Temple Butte",
+      "position": [-6.5, 7.4, -72],
+      "paintedSilhouetteAsset": "art/world-layers/canyon/far-mountains.png",
+      "kind": "mesa",
+      "kidFact": "A butte is a steep hill with a small, flat top."
+    }
+  ]
+}

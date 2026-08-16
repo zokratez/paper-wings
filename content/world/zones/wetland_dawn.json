@@ -1,0 +1,45 @@
+{
+  "id": "wetland_dawn",
+  "name": "Wetland Dawn",
+  "concept": "wetland",
+  "mapCoordinates": { "latitude": 43.1, "longitude": 144.45 },
+  "worldPosition": [0, 0, 0],
+  "inspiredBy": "the crane marshes of East Asia",
+  "kidFact": "These wide marshes shelter red-crowned cranes and their nests.",
+  "craneFact": "Red-crowned cranes bow and leap together when they dance.",
+  "panorama": {
+    "sky": "art/world-layers/wetland/sky.png",
+    "farMountains": "art/world-layers/wetland/far-mountains.png",
+    "mist": "art/world-layers/wetland/mist.png",
+    "clouds": "art/world-layers/wetland/clouds.png",
+    "shore": "art/world-layers/wetland/shore.png"
+  },
+  "neighbors": [
+    {
+      "zoneId": "patchwork_valley",
+      "direction": [0, 0, -1],
+      "distanceMeters": 4200,
+      "transitionStartMeters": 3600,
+      "corridor": "open_water",
+      "availableInV1": false
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "kushiro_reed_beds",
+      "name": "Kushiro reed beds",
+      "position": [-5.5, 0.4, -48],
+      "paintedSilhouetteAsset": "art/world-layers/wetland/shore.png",
+      "kind": "reed_island",
+      "kidFact": "Reed beds give nesting birds a hidden, sheltered home."
+    },
+    {
+      "id": "akan_ranges",
+      "name": "Akan mountain ranges",
+      "position": [7, 7.5, -71],
+      "paintedSilhouetteAsset": "art/world-layers/wetland/far-mountains.png",
+      "kind": "mountain_peak",
+      "kidFact": "Distant volcanic peaks rise beyond the marsh."
+    }
+  ]
+}

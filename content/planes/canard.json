@@ -1,0 +1,15 @@
+{
+  "id": "canard",
+  "baseSpeed": 6.6,
+  "glideEfficiency": 0.98,
+  "stability": 0.68,
+  "windSensitivity": 0.82,
+  "thermalMultiplier": 1.48,
+  "foldArrows": [
+    { "anchor": { "x": 0.5, "y": 0.55 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.3 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.38 }, "direction": "in-half" },
+    { "anchor": { "x": 0.5, "y": 0.62 }, "direction": "up" },
+    { "anchor": { "x": 0.52, "y": 0.58 }, "direction": "down" }
+  ]
+}

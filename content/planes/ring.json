@@ -1,0 +1,14 @@
+{
+  "id": "ring",
+  "baseSpeed": 5.6,
+  "glideEfficiency": 0.96,
+  "stability": 0.8,
+  "windSensitivity": 0.78,
+  "thermalMultiplier": 1.55,
+  "foldArrows": [
+    { "anchor": { "x": 0.5, "y": 0.55 }, "direction": "in-half" },
+    { "anchor": { "x": 0.52, "y": 0.42 }, "direction": "down" },
+    { "anchor": { "x": 0.58, "y": 0.56 }, "direction": "right" },
+    { "anchor": { "x": 0.48, "y": 0.54 }, "direction": "right" }
+  ]
+}

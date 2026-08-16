@@ -1,0 +1,37 @@
+{
+  "name": "paper-wings",
+  "version": "0.0.1",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "prepare:fold-videos": "node scripts/process-fold-videos.mjs",
+    "start": "npm run prepare:fold-videos && expo start",
+    "ios": "npm run prepare:fold-videos && expo start --ios",
+    "android": "npm run prepare:fold-videos && expo start --android",
+    "web": "npm run prepare:fold-videos && expo start --web",
+    "typecheck": "npm run prepare:fold-videos && tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-three/drei": "10.7.7",
+    "@react-three/fiber": "9.6.1",
+    "expo": "54.0.35",
+    "expo-audio": "1.1.1",
+    "expo-dev-client": "~6.0.21",
+    "expo-gl": "16.0.10",
+    "expo-haptics": "15.0.8",
+    "expo-video": "~3.0.16",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-reanimated": "4.1.1",
+    "react-native-worklets": "0.5.1",
+    "three": "0.185.1",
+    "zustand": "5.0.14"
+  },
+  "devDependencies": {
+    "@types/react": "19.1.10",
+    "@types/three": "0.185.0",
+    "babel-preset-expo": "54.0.10",
+    "typescript": "~5.9.2"
+  }
+}

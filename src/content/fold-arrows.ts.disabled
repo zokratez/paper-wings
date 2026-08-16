@@ -1,0 +1,35 @@
+import bird from "../../content/planes/bird.json";
+import canard from "../../content/planes/canard.json";
+import classicDart from "../../content/planes/classic_dart.json";
+import lightSpinner from "../../content/planes/light_spinner.json";
+import loopPlane from "../../content/planes/loop_plane.json";
+import nakamuraLock from "../../content/planes/nakamura_lock.json";
+import ring from "../../content/planes/ring.json";
+import stealthGlider from "../../content/planes/stealth_glider.json";
+
+export type FoldArrowDirection = "left" | "right" | "down" | "up" | "in-half";
+
+export type FoldArrowConfig = {
+  anchor: { x: number; y: number };
+  direction: FoldArrowDirection;
+};
+
+type PlaneFoldConfig = {
+  id: string;
+  foldArrows: FoldArrowConfig[];
+};
+
+const planeConfigs = [
+  classicDart,
+  ring,
+  loopPlane,
+  nakamuraLock,
+  stealthGlider,
+  lightSpinner,
+  canard,
+  bird,
+] as PlaneFoldConfig[];
+
+export const FOLD_ARROWS = Object.fromEntries(
+  planeConfigs.map((plane) => [plane.id, plane.foldArrows]),
+) as Record<string, FoldArrowConfig[]>;
